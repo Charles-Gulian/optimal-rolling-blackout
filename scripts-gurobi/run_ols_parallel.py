@@ -76,11 +76,13 @@ def task_dir(out_root, config, variant, seed):
 
 
 def run_task(config, voll, beta, fair, lex, seed, days, out_root, force, threads,
-             mip_gap, time_limit, save_dispatch):
+             mip_gap, time_limit, save_dispatch, per_day=False):
     """Solve every given day for one variant and seed. Returns a status tuple."""
     variant = variant_label(voll, beta, fair, lex)
     out_dir = task_dir(out_root, config, variant, seed)
-    marker = out_dir / "results.csv"
+    # Per-day tasks each get their own marker so they resume independently.
+    tag = f"_{pd.Timestamp(days[0][0]).strftime('%Y-%m-%d')}" if per_day else ""
+    marker = out_dir / f"results{tag}.csv"
     if marker.exists() and not force:
         return (config, variant, seed, "skip", 0.0, 0, 0)
 
@@ -150,12 +152,15 @@ def run_task(config, voll, beta, fair, lex, seed, days, out_root, force, threads
     return (config, variant, seed, "ok", time.time() - t_task, len(days), n_bad)
 
 
-def build_tasks(results_csv, configs, volls, betas, fairs, lex, seeds=None):
-    """Group the loss-of-load days in `results_csv` into per-seed tasks."""
+def build_tasks(results_csv, configs, volls, betas, fairs, lex, seeds=None,
+                dates=None, per_day=False):
+    """Group the loss-of-load days in `results_csv` into per-seed (or per-day) tasks."""
     df = pd.read_csv(results_csv, parse_dates=["date"])
     df = df[df.total_ue > UNSERVED_TOL]
     if seeds is not None:
         df = df[df.scenario_seed.isin(seeds)]
+    if dates is not None:
+        df = df[df.date.isin(pd.to_datetime(dates))]
     tasks = []
     for config in configs:
         for voll in volls:
@@ -166,14 +171,15 @@ def build_tasks(results_csv, configs, volls, betas, fairs, lex, seeds=None):
                         # Each day carries the static LP's unserved energy,
                         # which is the lexicographic cap for that day.
                         days = sorted(zip(grp.date, grp.total_ue))
-                        tasks.append((config, voll, beta, fair, lex,
-                                      int(seed), days))
+                        for chunk in ([[d] for d in days] if per_day else [days]):
+                            tasks.append((config, voll, beta, fair, lex,
+                                          int(seed), chunk))
     return tasks
 
 
 def collect(out_root):
     """Concatenate every task's results.csv into one frame."""
-    parts = sorted(pathlib.Path(out_root).glob("*/*/seed*/results.csv"))
+    parts = sorted(pathlib.Path(out_root).glob("*/*/seed*/results*.csv"))
     if not parts:
         return pd.DataFrame()
     df = pd.concat([pd.read_csv(p, parse_dates=["date"]) for p in parts],
@@ -183,9 +189,10 @@ def collect(out_root):
 
 def main(results_csv, configs, volls, betas, fairs, lex, n_workers, out_root,
          force=False, seeds=None, threads=1, mip_gap=1e-4, time_limit=1800.0,
-         save_dispatch=False):
+         save_dispatch=False, dates=None, per_day=False):
     out_root = pathlib.Path(out_root)
-    tasks = build_tasks(results_csv, configs, volls, betas, fairs, lex, seeds)
+    tasks = build_tasks(results_csv, configs, volls, betas, fairs, lex, seeds, dates,
+                        per_day)
     n_days = sum(len(t[6]) for t in tasks)
     variants = sorted({variant_label(v, b, f, x) for _, v, b, f, x, _, _ in tasks})
     print(f"{len(tasks)} tasks, {n_days} day-solves "
@@ -197,7 +204,7 @@ def main(results_csv, configs, volls, betas, fairs, lex, n_workers, out_root,
     t0, done, failed, bad = time.time(), 0, [], 0
     with ProcessPoolExecutor(max_workers=n_workers) as ex:
         futures = {ex.submit(run_task, c, v, b, f, x, s, d, str(out_root), force,
-                             threads, mip_gap, time_limit, save_dispatch):
+                             threads, mip_gap, time_limit, save_dispatch, per_day):
                    (c, variant_label(v, b, f, x), s)
                    for c, v, b, f, x, s, d in tasks}
         for fut in as_completed(futures):
@@ -255,9 +262,13 @@ def parse_args(argv=None):
     p.add_argument("--out-root", default=str(ROOT / "results" / "ols"))
     p.add_argument("--force", action="store_true")
     p.add_argument("--seeds", nargs="+", type=int, default=None)
+    p.add_argument("--dates", nargs="+", default=None,
+                   help="restrict to these YYYY-MM-DD days; default is every day")
     p.add_argument("--mip-gap", type=float, default=1e-4)
     p.add_argument("--time-limit", type=float, default=1800.0)
     p.add_argument("--save-dispatch", action="store_true")
+    p.add_argument("--per-day", action="store_true",
+                   help="one task per day instead of per seed; results_<date>.csv")
     return p.parse_args(argv)
 
 
@@ -265,5 +276,5 @@ if __name__ == "__main__":
     a = parse_args()
     failed = main(a.results, a.configs, a.voll, a.beta, a.fair,
                   a.lex, a.n_workers, a.out_root, a.force, a.seeds, a.threads,
-                  a.mip_gap, a.time_limit, a.save_dispatch)
+                  a.mip_gap, a.time_limit, a.save_dispatch, a.dates, a.per_day)
     sys.exit(1 if failed else 0)
