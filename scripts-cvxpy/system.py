@@ -7,18 +7,20 @@ import pathlib
 from component import T
 
 UNSERVED_TOL = 1e-3  # MWh; ignore LP/MILP numerical dust
+UE_CAP_TOL = 1e-2    # relative slack on the total unserved energy cap
 
 # Timestamps are tz-naive throughout: RTS-GMLC profiles are on a plain local
 # clock, so nothing is shifted anywhere.
 from node import Node
 from line import Line
-from load import Load, GAMMA, BETA
+from load import Load, DEFAULT_VOLL, GAMMA, BETA
 from resources import ThermalResource, VariableResource, HydroResource, StorageResource
 
 
 class System:
     def __init__(self, base_dir, system_dir, system_config,
-                 forced_outages=True, scenario_seed=0):
+                 forced_outages=True, scenario_seed=0, fair=None, ue_cap=False,
+                 beta=None):
 
         # Save base directory, system directory
         self.base_dir = base_dir
@@ -30,6 +32,22 @@ class System:
 
         # Scenario random seed
         self.scenario_seed = scenario_seed
+
+        # VoLL sensitivity. Fixed at construction: cvxpy bakes it into the
+        # compiled min-H objective, so a built System cannot be re-tuned.
+        self.beta = BETA if beta is None else beta
+
+        # x <= 1 / GAMMA, so VoLL = voll + beta x is non-negative only above
+        # this floor. The notebook asserts the same bound.
+        if self.beta < -DEFAULT_VOLL * GAMMA:
+            raise ValueError(f"beta {self.beta:g} is below the floor "
+                             f"{-DEFAULT_VOLL * GAMMA:g}; VoLL would go negative")
+
+        # Fairness tolerance; None leaves the constraint out of the model.
+        self.fair = fair
+
+        # Lexicographic cap on total unserved energy; False leaves the row out.
+        self.ue_cap = ue_cap
 
         # Solver options
         self.solver_options = {}
@@ -69,6 +87,7 @@ class System:
         self.loads = {}
         for load in df_load.index:
             self.loads[load] = Load.from_series(df_load.loc[load])
+            self.loads[load].beta = self.beta
 
         # 3. Instantiate lines
         self.lines = {}
@@ -181,6 +200,9 @@ class System:
         for obj in self.components:
             self.constraints += obj.write_constraints()
 
+        if self.fair is not None:
+            self.constraints += self.write_fairness_constraints()
+
         ### Objective Function ###
 
         # Get total system variable costs
@@ -191,9 +213,42 @@ class System:
         # entering as parameters. Used by solve_mpols.
         self.total_hamiltonian = cp.sum([l.hamiltonian_expression() for l in self.loads.values()])
 
+        # Total unserved energy; the lexicographic first stage minimises it.
+        self.total_unserved_energy = cp.sum(
+            [cp.sum(l.unserved_energy) for l in self.loads.values()])
+
         ### Problem ###
+
+        # Stage one, over the feasible set with fairness but without the cap,
+        # so the cap it produces is attainable by construction.
+        self.prob_ue = cp.Problem(cp.Minimize(self.total_unserved_energy),
+                                  list(self.constraints))
+
+        if self.ue_cap:
+            self.ue_cap_param = cp.Parameter(nonneg=True)
+            self.ue_cap_constraint = (self.total_unserved_energy
+                                      <= self.ue_cap_param)
+            # Rebind rather than extend: prob_ue holds the uncapped list.
+            self.constraints = self.constraints + [self.ue_cap_constraint]
+
         self.prob = cp.Problem(self.objective, self.constraints)
         self.prob_hamiltonian = cp.Problem(cp.Minimize(self.total_hamiltonian), self.constraints)
+
+    def write_fairness_constraints(self):
+        """Cap the most-shed load at (1 + fair) / L times the system total shed."""
+        shed = [cp.sum(l.load_shed) for l in self.loads.values()]
+        return [cp.max(cp.hstack(shed))
+                <= ((1.0 + self.fair) / len(self.loads)) * cp.sum(shed)]
+
+    def set_ue_cap(self, cap):
+        """Set the total unserved energy cap for the next solve."""
+        self.ue_cap_param.value = cap * (1.0 + UE_CAP_TOL)
+
+    def solve_min_ue(self):
+        """Lexicographic stage one; sets the cap and returns the minimum total UE."""
+        min_ue = self.prob_ue.solve(solver=cp.GUROBI, **self.solver_options)
+        self.set_ue_cap(min_ue)
+        return min_ue
 
     def solve_opf(self, date):
         # Solve CVXPY model
@@ -202,6 +257,9 @@ class System:
         # Update time series parameters
         for obj in self.components:
             obj.update_timeseries_parameters(date)
+
+        if self.ue_cap:
+            self.solve_min_ue()
 
         # Solve model
         result = self.prob.solve(solver=cp.GUROBI, **self.solver_options)
@@ -237,20 +295,20 @@ class System:
         u = self._stack("demand") * z
         lam = np.zeros((z.shape[0], T + 1))
         for t in reversed(range(T)):
-            lam[:, t] = BETA * u[:, t] + (1 - GAMMA) * lam[:, t + 1]
+            lam[:, t] = self.beta * u[:, t] + (1 - GAMMA) * lam[:, t + 1]
         return lam
 
     def J_eval(self, z):
         """True objective: sum over buses and hours of (voll + BETA x) * unserved energy."""
         x = self.x_eval(z)
-        return float(np.sum((self._stack("voll") + BETA * x[:, :-1])
+        return float(np.sum((self._stack("voll") + self.beta * x[:, :-1])
                             * self._stack("demand") * z))
 
     def H_eval(self, z):
         """Hamiltonian at z, including the constant that the LP objective drops."""
         x, lam = self.x_eval(z), self.lam_eval(z)
         u = self._stack("demand") * z
-        return float(np.sum((self._stack("voll") + BETA * x[:, :-1]) * u)
+        return float(np.sum((self._stack("voll") + self.beta * x[:, :-1]) * u)
                      + np.sum(lam[:, 1:] * z)
                      + (1 - GAMMA) * np.sum(lam[:, 1:] * x[:, :-1]))
 
@@ -268,7 +326,7 @@ class System:
     def grad_J(self, z):
         """dJ/dz = (voll + BETA x[:-1]) * demand + lam[1:]; the min-H objective's coefficients."""
         x, lam = self.x_eval(z), self.lam_eval(z)
-        return ((self._stack("voll") + BETA * x[:, :-1]) * self._stack("demand")
+        return ((self._stack("voll") + self.beta * x[:, :-1]) * self._stack("demand")
                 + lam[:, 1:])
 
     def fw_gap(self, z_hat, z):
@@ -300,6 +358,9 @@ class System:
         self.opf_date = date
         for obj in self.components:
             obj.update_timeseries_parameters(date)
+
+        if self.ue_cap:
+            self.solve_min_ue()
 
         # Static-VoLL solution as the initial iterate.
         self.prob.solve(solver=cp.GUROBI, **self.solver_options)

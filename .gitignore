@@ -10,3 +10,26 @@ __pycache__/
 /results/
 /lit-review/
 /docs/
+
+# IDE / notebook scratch
+.idea/
+.ipynb_checkpoints/
+.virtual_documents/
+
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.synctex.gz
+*.toc
+*.nav
+*.snm
+papers/**/*.log
+papers/**/*.out
+texput.log
+
+# SLURM logs and stray clippings
+*.out
+*.textClipping

@@ -1,0 +1,290 @@
+\documentclass{article}
+\usepackage[a4paper, total={6in, 8in}]{geometry}
+\usepackage{graphicx} % Required for inserting images
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{enumitem}
+\usepackage{wrapfig}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage[
+    backend=bibtex,
+    style=authoryear,
+    natbib=true,
+    useprefix=true
+]{biblatex}
+\usepackage{hyperref}
+\addbibresource{references.bib}
+
+\usepackage{amsmath, amssymb}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\DeclareMathOperator{\Tr}{Tr}
+
+\newcommand{\tsum}{\textstyle\sum}
+
+\title{Multi-Period Optimal Load Shedding\\ with Dynamic Unserved Energy Costs}
+\author{Charles Gulian, Javad Lavaei}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section*{Abstract}
+
+Load shedding is a measure of last resort to protect grid reliability during generation shortages. Operators shut off power to parts of the grid to maintain frequency stability and keep line flows within safe limits.
+Emergency load shedding is typically scheduled to minimize the cost or impact of power outages on consumers, and to fairly allocate outage costs among consumers.
+However, outage costs may depend nonlinearly on the history of load shed decisions up to the current time period.
+The dynamic nature of unserved energy costs over multiple time periods is typically not considered in load shed scheduling.
+We propose a novel approach to optimally schedule load shedding by minimizing unserved energy costs that depend on discrete-time dynamic models of load state during emergency load shedding events.
+We present a general model formulation and efficient solution algorithm, as well as three specific model formulations, which we demonstrate on the IEEE RTS-GMLC 73-bus test system.
+Our model formulation endogenizes the costs associated with the magnitude, duration, and frequency of power outages, and thus naturally induces outage rotation and fairness.
+We believe this approach leads towards optimal rationing of electricity during generation shortages and
+enables grid operators to coordinate the dispatch of energy-limited resources with load shed decisions.
+
+\section{Introduction}
+
+\section{Literature Review}
+
+\subsection*{Smart Grids and Demand Response}
+
+\subsection*{Dynamic Unserved Energy Costs}
+
+\subsection*{Fairness Objectives and Constraints}
+
+\subsection*{Public Safety Power Shutoffs}
+
+\section{Model Formulation}
+
+\subsection{General Formulation}
+
+We now present our general formulation of the multi-period optimal load shedding problem with dynamic unserved energy costs. Our model is a multi-period optimal power flow problem with load state dynamics linking successive time periods. We model power flow physics within the network with the linear DC power flow approximation, which ignores reactive power balance, line losses, and voltage magnitude variation.
+
+\subsubsection*{Nomenclature}
+
+\paragraph{Nodes}
+\begin{itemize}
+    \item $i \in \mathcal{N} = \{1, 2, ..., n\}$: set of nodes
+    \item $\theta_{it}$: voltage angle
+\end{itemize}
+
+\paragraph{Lines} 
+\begin{itemize}
+    \item $e = (i,j) \in \mathcal{E} = \{1, 2, ..., m\} \subseteq \mathcal{N}\times \mathcal{N}$: set of transmission lines
+    \item $\mathcal{E}_i$: set of transmission lines connected to node $i$
+    \item $f_{et}$: real power flow
+    \item $\bar{f}_{et}$: real power flow limit
+    \item $b_e$: line susceptance
+\end{itemize}
+
+\paragraph{Generators}
+\begin{itemize}
+    \item $g \in \mathcal{G} = \{1, 2, ..., G\}$: set of generators
+    \item $\mathcal{G}_i$: set of generators at node $i$
+    \item $p_{gt}$: real power generation
+    \item $\bar{p}_{gt}$: real power generation limit
+\end{itemize}
+
+\paragraph{Loads}
+\begin{itemize}
+    \item $l \in \mathcal{L} = \{1, 2, ..., L\}$: set of loads
+    \item $\mathcal{L}_i$: set of loads at node $i$
+    \item $d_{lt}$: real power demand
+    \item $z_{lt}$: load shed fraction
+    \item $x_{lt}$: load state
+\end{itemize}
+
+The objective of our model is to minimize the total dynamic unserved energy costs, which are time-varying functions of the load state $x_{lt}$ and load shed fraction $z_{lt}$ in each time period $g_t(x_{lt}, z_{lt})$.
+(Generation costs during a power outage are typically orders of magnitude smaller than unserved energy costs and can effectively be ignored.) We also consider a terminal cost $g_{lT}(x_{lT})$ associated with the terminal state of each load. The objective is:
+\begin{align}
+    \text{minimize} \quad & \tsum_{l=1}^{L} \left[ g_{lT}(x_{lT}) + \tsum_{t = 0}^{T-1} g_{lt}(x_{lt}, z_{lt}) \right] \label{obj:general-objective}
+\end{align}
+A key feature of our formulation is that the unserved energy costs are dynamic, and may depend on time, location, load type, and the history of load shed decisions via the load state variable $x_{lt}$. We model the load state dynamics via the constraints
+\begin{subequations}
+\label{eq:dynamics}
+\begin{align}
+    &x_{l,t+1} = h_{lt}(x_{lt}, z_{lt}) \label{constr:state-evolution} \\
+    &x_{l0} = 0 \label{constr:initial-state-and-domain}
+\end{align}
+\end{subequations}
+The physical and operational constraints in our model are the following.
+\begin{subequations}
+\label{eq:constraints}
+\begin{align}
+& \tsum_{g \in \mathcal{G}_i} p_{gt} + \tsum_{e \in \mathcal{E}_i} f_{et} = \tsum_{l \in \mathcal{L}_i} d_{lt}(1 - z_t) && \forall i \label{constr:power-balance}\\ 
+& 0 \leq p_{gt} \leq \bar{p}_{gt} && \forall g \label{constr:gen-limit}\\
+-&\bar{f}_{et} \leq f_{et} \leq \bar{f}_{et} && \forall e \label{constr:flow-limit}\\
+& f_{et} = b_{ij}(\theta_{it} - \theta_{jt}) && \forall e = (i,j)  \label{constr:b-theta}\\
+& u_t = d_t \odot z_t \label{constr:load-shed}
+\end{align}
+Constraint \eqref{constr:power-balance} represents nodal power balance; \eqref{constr:gen-limit} and \eqref{constr:flow-limit} represent generation and transmission line flow limits; and \eqref{constr:b-theta} is the $B\Theta$ representation of the DC power flow approximation. Constraint \eqref{constr:load-shed} couples unserved energy to load shed decisions and thereby enforces $0 \leq u_t \leq d_t$. It is possible to couple different load shed decisions via constraints, e.g., to reflect physical connections between loads or different load shed priorities. However, we do not explicitly consider such constraints here.
+\end{subequations}
+
+Finally, the dynamics which govern the dynamic unserved energy costs in the objective are represented via the constraints
+\begin{subequations}
+\label{eq:dynamics}
+\begin{align}
+    &x_{t+1} = h_t(x_t, z_t) \label{constr:state-evolution} \\
+    &x_0 = 0 \label{constr:initial-state-and-domain}
+\end{align}
+\end{subequations}
+Constraint \eqref{constr:state-evolution} represents the discrete-time state dynamics as a function of the state $x_t$ and load shed decisions $z_t$ in the current time period; \eqref{constr:initial-state-and-domain} fixes the initial value of the state variable, which we arbitrarily set to 0. The load state $x_t$ captures the dependence of unserved energy costs on the history of load shed decisions. Our general model formulation is then:
+\begin{align}
+    \label{model:general}
+    \text{minimize} \quad \eqref{obj:general-objective} \quad \text{subject to} \quad \eqref{eq:constraints}, \eqref{eq:dynamics}.
+    \tag{$\mathcal{P}_0$}
+\end{align}
+
+We now specify several models of dynamic unserved energy costs that are of practical relevance.
+
+\subsection{Dynamic Value of Lost Load}
+
+Suppose that the unserved energy costs in each time period are modeled as the inner product of unserved energy decisions $u_t$ and a state-dependent value of lost load vector $v_t \in \mathbb{R}^l$:
+\[
+g_t(v_t, z_t) = \sum_{i=1}^{l} v_{it} d_{it} z_{it} = (v_t \odot d_t)^\top z_t
+\]
+In energy economics, the value of lost load (VoLL) is often interpreted as a consumer's willingness-to-pay to avoid a power outage on a per kWh basis. It is used to measure lost consumer utility due to power outages. It is widely recognized that VoLL is a dynamic and context-dependent quantity that may depend on the history of load shed decisions. For instance, a consumer's willingness-to-pay to avoid an ongoing power outage may increase the longer the outage continues. It may also decrease once power has been restored. We propose the following model to represent these dynamics:
+\begin{subequations}
+\label{eq:voll-dynamics}
+\begin{align}
+    &v_t = v + x_t \\
+    &x_{t+1} = \alpha_t \odot x_t + \beta_t \odot z_t \\
+    &x_0 = 0
+\end{align}
+\end{subequations}
+Here, $v_t$ is the dynamic VoLL, which consists of a static component $v$ and dynamic component $x_t$. The dynamic component decays at a rate $0 \leq \alpha_t \leq 1$ in each time period, but grows at a rate $\beta_t \geq 0$ in proportion to $z_t$. Other variants of the VoLL dynamics are possible.
+
+% We may also consider the constraints
+% \begin{subequations}
+% \begin{align}
+%     &v_t = v + x_t \\
+%     &x_{t+1} \geq x_t - \alpha_t \odot (1 - z_t) + \beta_t \odot z_t \\
+%     &x_t \geq 0 \\
+%     &x_0 = 0
+% \end{align}
+% \end{subequations}
+% to represent the nonlinear dynamics $h_t(x_t, z_t) =  \max\{0, x_t - \alpha_t \odot (1 - z_t) + \beta_t \odot z_t\}$. Here, the dynamic VoLL only changes in proportion to either $1 - z_t$ or $z_t$, and is bounded below by $v$.
+
+\subsection{Dynamic Demand Curves}
+
+Suppose that the unserved energy cost for load $i \in \mathcal{L}$ in each time period is calculated by integrating a linear inverse demand curve $v_{it}(q) = \epsilon_{it} (d_{it} - q) $ over $q \in [d_{it} - u_{it}, d_{it}]$:
+\[
+g_{it}(\epsilon_{it}, z_{it}) 
+= \textstyle{\int}_{d_{it} - u_{it}}^{d_{it}} \epsilon_{it} (d_{it} - q) d q 
+= \tfrac{1}{2} \epsilon_{it} u_{it}^2 = \tfrac{1}{2} (\epsilon_{it} d_{it}^2) z_{it}^2
+\]
+The total unserved energy costs in each time period are then:
+\[
+g_t(\epsilon_t, z_t)  = \textstyle{\sum}_{i=1}^{l} g_{it}(\epsilon_{it}, z_{it}) = \textstyle{\sum}_{i=1}^{l} \tfrac{1}{2} (\epsilon_{it} d_{it}^2) z_{it}^2
+\]
+Here, $\epsilon_{it}$ is the slope of the inverse demand curve for load $i$. By integrating the demand curve, the cost calculation implies that electricity may be optimally rationed among consumers according to their willingness-to-pay for load $i$. Such would be the case in a world of ubiquitous price-responsive smart devices. In this setting, we consider the possibility of dynamic inverse demand curve slopes. For instance, suppose that $\epsilon_{t}$ evolves according to following dynamics:
+\begin{subequations}
+\label{eq:slope-dynamics}
+\begin{align}
+    &\epsilon_t = \epsilon + x_t \\
+    &x_{t+1} = \alpha_t \odot x_t + \beta_t \odot z_t \\
+    &x_0 = 0
+\end{align}
+\end{subequations}
+The dynamics here are similar to \eqref{eq:voll-dynamics} and have a similar interpretation: the slope of the demand curve consists of a static component $\epsilon$ and dynamic component $x_t$, where $x_t$ decays at a rate $0 \leq \alpha_t \leq 1$ and increases at a rate $\beta_t \geq 0$ in proportion to $z_t$. These dynamics couple the demand elasticity to the history of load shed decisions.
+
+\subsection{Demand Rebound Effects}
+
+Suppose that unserved energy costs in each time period are modeled as the inner product of unserved energy decisions $u_t$ and a static value of lost load vector $v \in \mathbb{R}^l$:
+\[
+g_t(d_t, z_t) = v^\top u_t = (v \odot d_t)^\top z_t.
+\]
+Furthermore, suppose that demand is coupled across time periods by \textit{rebound demand effects}, in which load shedding in one period contributes to an increase or ``rebound" in demand in subsequent time periods. Many load types, including loads with deadlines such as electric vehicle charging, or thermostatically controlled loads such as space heating or cooling, may experience rebound demand effects after a power outage. We propose the following model to represent rebound demand effects:
+\begin{subequations}
+\begin{align}
+    &d_t = b_t + r_t \\
+    &r_{t+1} = z_t \odot r_t + \gamma_t \odot u_t \label{constr:rebound-demand-dynamics} \\
+    &r_0 = 0
+\end{align}
+\end{subequations}
+Here, $b_t \geq 0$ represents baseline demand in each time period (a fixed parameter), and $r_t \geq 0$ represents rebound demand in each time period (a state variable).
+Note that the demand $d_t$ is now a function of a state variable, and no longer a fixed parameter as in the general formulation.
+Furthermore, since $d_t$ appears in the right-hand side of the power balance constraint \eqref{constr:power-balance}, rebound demand must either be served or shed in each time period.
+Note also that since $u_t = d_t \odot z_t$, the fractional load shed decision $z_t \in [0,1]$ now represents the fraction of \textit{total} (baseline plus rebound) demand that is shed in each time period.
+In each time period, fraction $0 \leq \gamma_t \leq 1$ of the unserved energy contributes to rebound demand in the next period; however, a fraction $1 - z_t$ of rebound demand is also served in the current time period.
+
+\subsection{Solution Approach via the Min-$H$ Method}
+
+In this section, we propose algorithm \eqref{alg:min-h} to solve \eqref{model:general}.
+This is the well-known ``min-$H$" algorithm, also called the Method of Successive Approximation in the optimal control literature. Under suitable conditions, algorithm \eqref{alg:min-h} converges to a local minimum of problem \eqref{model:general}.
+
+\begin{algorithm}[t]
+\caption{Min-H: Minimum Hamiltonian Algorithm}
+\label{alg:min-h}
+\begin{algorithmic}[1]
+\Require Initial load shed schedule $\mathbf{z}^0 = (z_0^0, z_1^0, \ldots, z_{T-1}^0) \in \prod_{t=0}^{T-1} \mathcal{Z}_t$, step size sequence $\{\eta^k\}_{k=0}^{\infty}$
+\vspace{0.5em}
+\State $k \gets 0$
+\vspace{0.5em}
+\Repeat
+    \vspace{0.5em}
+    \State Compute the state trajectory for $t=0,\ldots,T-1$:
+    \[
+    x_0^k=0,\qquad
+    x_{t+1}^k=h_t(x_t^k,z_t^k)
+    \]
+    \State Compute the costate trajectory for $t=T-1,\ldots,0$:
+    \[
+    \lambda_T^k=\nabla g_T(x_T^k),\qquad
+    \lambda_t^k=
+    \nabla_x g_t(x_t^k,z_t^k)
+    +\nabla_x h_t(x_t^k,z_t^k)^\top\lambda_{t+1}^k,
+    \]
+    \State Solve the minimum-Hamiltonian subproblem:
+    \begin{align*}
+    \hat{\mathbf{z}}^k
+    \in\arg\min
+    \quad &\sum_{t=0}^{T-1}
+    H_t(x_t^k,z_t,\lambda_{t+1}^k)\\
+    \text{s.t.}\quad &z_t\in\mathcal Z_t,\quad t=0,\ldots,T-1,
+    \end{align*}
+    \qquad where $H_t(x_t,z_t,\lambda_{t+1})=g_t(x_t,z_t)+\lambda_{t+1}^\top h_t(x_t,z_t)$.
+    \vspace{1em}
+    \State Update the load shed sequence with step-size $\eta^k \in (0, 1)$:
+    \[
+    \mathbf{z}^{k+1}=\mathbf{z}^k+\eta^k(\hat{\mathbf{z}}^k-\mathbf{z}^k).
+    \]
+    \State $k\gets k+1$
+    \vspace{0.5em}
+\Until{a suitable stopping criterion is satisfied}
+\vspace{0.5em}
+\Ensure Final load shed sequence $\mathbf{z}^k$
+\end{algorithmic}
+\end{algorithm}
+
+Algorithm \eqref{alg:min-h} converges local solution of \eqref{model:general} under suitable conditions.
+
+Namely, we assume that $g_t(x_t, u_t)$ and $h_t(x_t, u_t)$ is (element-wise) convex in $u_t$ for fixed $x_t$, and that $g_t(x_t, u_t)$, $g_T(x_T)$, and that $h_t(x_t, u_t)$ is (element-wise) non-decreasing in $x_t$ for fixed $u_t$. 
+Observe that for fixed $x_t$, the set of feasible fractional load shed decisions in period $t$ is implicitly defined by the operational constraints \eqref{eq:constraints}:
+\[
+\mathcal{Z}_t = \{z_t \in [0,1]^l ~|~ \exists\, (p_t, f_t, \theta_t, u_t) \text{ satisfying } \eqref{eq:constraints}\}
+\]
+Since the operational constraints \eqref{eq:constraints} are all linear equality or inequality constraints, the feasible set $\mathcal{Z}_t \subseteq [0,1]^l$ is a convex polytope. The general formulation \eqref{model:general} therefore has the following structure:
+\begin{equation}
+\tag{\ref{model:general}}
+\begin{aligned}
+    \text{minimize} \quad &\sum_{t=0}^{T-1} g_t(x_t, z_t) + g_T(x_T) && \\
+    \text{subject to:} \quad &z_t \in \mathcal{Z}_t  &&\forall t \in [T-1] \\
+    & x_{t+1} = h_t(x_t, z_t) &&\forall t \in [T-1] \\
+    & x_0 = 0 
+\end{aligned}
+\end{equation}
+where $\mathcal{Z}_t$ are all convex sets. 
+
+\section{Experiments}
+
+
+
+\end{document}

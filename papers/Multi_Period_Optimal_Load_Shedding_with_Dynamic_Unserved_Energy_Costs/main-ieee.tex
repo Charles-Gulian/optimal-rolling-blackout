@@ -1,0 +1,600 @@
+% IEEE conference version, converted from main.tex.
+% Switch [conference] to [journal] for a Transactions submission.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{bm}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{url}
+
+% IEEEtranN.bst is the natbib-compatible IEEE style, so \citet/\citep from
+% the original draft keep working and render as numeric IEEE citations.
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{etoolbox}
+% natbib overwrites IEEEtran's \thebibliography, which set 8pt refs.
+\patchcmd{\thebibliography}{\list}{\footnotesize\list}{}{}
+
+\usepackage[hidelinks]{hyperref}   % loaded last
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator*{\argmin}{arg\,min}
+
+\newcommand{\tsum}{\textstyle\sum}
+
+\begin{document}
+
+\title{Multi-Period Optimal Load Shedding\\ with Dynamic Unserved Energy Costs}
+
+\author{
+\IEEEauthorblockN{Charles Gulian}
+\IEEEauthorblockA{\textit{Dept. of Industrial Engineering} \\
+\textit{and Operations Research} \\
+\textit{University of California, Berkeley} \\
+Berkeley, CA, USA \\
+charlesgulian@berkeley.edu}
+\and
+\IEEEauthorblockN{Javad Lavaei}
+\IEEEauthorblockA{\textit{Dept. of Industrial Engineering} \\
+\textit{and Operations Research} \\
+\textit{University of California, Berkeley} \\
+Berkeley, CA, USA \\
+% TODO: co-author email
+}
+}
+
+\maketitle
+
+\begin{abstract}
+Emergency load shedding is a measure of last resort to protect grid reliability during contingencies.
+Load shedding is typically scheduled to minimize the total cost or impact of power outages on consumers, and to fairly allocate these costs among consumers.
+However, unserved energy costs may depend nonlinearly on the timing or sequence of load shed decisions.
+We propose a novel approach that incorporates dynamic models of unserved energy costs into multi-period optimal load shedding.
+A key feature of our approach is that unserved energy costs may depend on the history of load shed decisions through a dynamic state variable.
+We present our model formulation and demonstrate our approach in case studies.
+Our approach endogenously optimizes the magnitude, duration, and frequency of power outages, which leads toward optimal rationing of electricity during generation shortages and
+enables better coordination between energy-limited resource dispatch and load shed decisions during long generation shortages.
+\end{abstract}
+
+\begin{IEEEkeywords}
+load shedding, value of lost load, multi-period optimization, power system
+reliability, fairness, energy storage
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:introduction}
+
+Emergency load shedding is a measure of last resort to protect grid reliability during large contingencies such as generator or transmission forced outages. 
+Grid operators curtail load in parts of the grid to maintain power balance and keep line flows within safe limits.
+Optimal load shedding approaches seek to minimize total load shedding during these events, but may also consider other objectives such as fairness, load segment prioritization, or consumer safety. Unserved energy costs are typically treated as static or exogenous in optimal load shedding, perhaps due to the complexity of incorporating detailed interruption cost models into optimization problems. 
+
+As the penetration of renewables and storage increases on the grid, the nature of large contingencies is likely to change: generation shortages may increasingly be driven by multi-day renewable droughts and energy storage limitations instead of capacity shortfalls \citep{stenclik2023beyond}. Load shedding events are likely to take place over several hours, and the timing of load shedding shall become an important operational decision. 
+
+Multi-period load shedding is only considered in a handful of works in the literature, often in the context of systemic generation or transmission shortages that force grid operators to ration electricity among consumers \citep{raj2020brownout, rakotonirainy2019considering}.
+Perhaps because of the implicit assumption that unserved energy costs are not coupled across time periods, the sequencing of load shed decisions has not been considered important.
+However, as detailed, dynamic models of unserved energy costs become available from econometric surveys and revealed preference studies, grid operators should take steps to incorporate these models into optimal load shedding.
+
+To this end, we propose an optimal load shedding model in which unserved energy costs may depend on the history of load shed decisions through a dynamic state variable. We believe we are the first in the literature to directly integrate dynamic, decision-dependent models of unserved energy costs into multi-period optimal load shedding. Our approach endogenously optimizes the duration, magnitude, and frequency of power outages, leading to reduced unserved energy costs and optimal rationing of electricity during grid emergencies.
+
+\section{Background}
+\label{sec:background}
+
+\subsection*{Smart Grids and Demand Response}
+
+Much of the literature on demand-side management in power systems focuses on deploying smart devices to enable load control \citep{barooah2019smart, vardakas2014survey}. Smart devices respond to real-time control signals from grid operators via one-way or two-way communication channels, or may be controlled in a decentralized fashion using local measurements and feedback loops \citep{samadi2010optimal}. A key idea underpinning much of this literature is that exposing consumers to dynamic prices or offering them flexible service contracts incentivizes them to reduce electricity consumption during generation shortages \citep{oren2010privatizing, qian2013demand}. Only loads with the highest utility end-uses would consume power during an emergency, and other loads would turn off in response to price thresholds or control signals. This arrangement not only improves social welfare during grid emergencies but protects reliability as well.
+
+The promise of the smart grid is alluring, but it shall not be realized until smart devices, flexible loads, and demand response programs become much more widely adopted and integrated into power system operations.
+Until then, grid operators must be prepared to protect grid reliability using coarser methods, including emergency load shedding. 
+It behooves grid operators to design equitable and economical approaches to load shedding in these situations.
+
+\subsection*{Fairness in Optimal Load Shedding}
+
+Modern approaches to optimal load shedding incorporate notions of fairness or equity into the optimization framework, either via penalty terms in the objective or constraints. The motivation for these approaches is to avoid situations in which a small or vulnerable subset of consumers bears a disproportionate share of unserved energy costs. Beyond promoting a social virtue, fairness objectives serve a practical economic purpose. Unlike generation or system maintenance costs, unserved energy costs are borne directly by consumers who experience power outages during grid emergencies. These costs typically are not remunerated or redistributed through a utility's rate base. Therefore, unserved energy costs must be distributed among consumers in real-time while load shedding is happening.
+
+Many approaches have been proposed in the literature to promote fairness in optimal load shedding. To highlight some examples: \citet{sun2022fair} consider a multi-objective integer programming-based approach to scheduling blackouts in distribution grids; \citet{kody2022sharing} consider fairness objectives in optimal line de-energization to protect against wildfire risk; \citet{sundar2023fairly} introduce a second-order cone (SOC) constraint to ensure fairness during load shedding; \citet{fang2024equity} introduce a fairness constraint based on the Gini index from economics; and \citet{zhou2025machine} introduce a machine learning approach for real-time, fairness-aware optimal load shedding.
+
+\subsection*{Dynamic Unserved Energy Costs}
+
+It is widely acknowledged in the energy economics literature that unserved energy costs can depend nonlinearly on the duration, magnitude, and frequency of power outages \citep{gorman2022quest}. Recently, the \textit{ICE Calculator 2.0} study \citep{larsen2026ice} published econometric survey results to quantify the dependence of unserved energy costs on outage duration (among other factors) for residential and non-residential consumers in the US.
+
+In spite of these observations, modern approaches to optimal load shedding typically do not consider dynamic, decision-dependent models of unserved energy costs, and instead primarily focus on fairness considerations or load segment prioritization \citep{ramesh2022priority, fang2024equity}. Some optimal load shedding approaches go as far as modeling costs that depend on exogenous factors such as end-use, consumer type, location, or time-of-day. \citet{rahman2026rotational} model dynamic ``cold load pickup" phenomena within optimal load shedding for thermostatically controlled loads, but their approach does not explicitly model dynamic unserved energy costs. \citet{kody2022sharing} minimize consumer state-dependent unserved energy costs within a rolling optimization framework for line de-energization during public safety power shutoffs, however they do not model consumer state dynamics within the optimization problem itself. \citet{rodriguez2026consumer} schedule rotating power outages to minimize consumer overheating risk during heatwaves. They use building physics simulations to estimate overheating risk, but also do not integrate dynamics into the optimization model: load shed decisions are made without foresight of the resulting overheating risk in later time periods.
+
+\section*{Nomenclature}
+\paragraph{Sets}
+\begin{itemize}
+    \item $t \in \mathcal{T} = \{0, 1, ..., T\}$: time periods
+    \item $i \in \mathcal{N} = \{1, 2, ..., N\}$: nodes
+    \item $e \in \mathcal{E} = \{1, 2, ..., M\}$: lines
+    \item $l \in \mathcal{L} = \{1, 2, ..., L\}$: loads
+    \item $g \in \mathcal{G} = \{1, 2, ..., G\}$: generators
+\end{itemize}
+\paragraph{Variables}
+\begin{itemize}
+    \item $p_t \in \mathbb{R}^G$: real power generation
+    \item $f_t \in \mathbb{R}^M$: real power flow
+    \item $\theta_t \in \mathbb{R}^N$: voltage angle
+    \item $u_t \in \mathbb{R}^L$: unserved energy
+    \item $z_t \in [0,1]^L$: load shed fraction
+    \item $x_t \in \mathbb{R}^S$: load state
+\end{itemize}
+\paragraph{Parameters}
+\begin{itemize}
+    \item $d_{t} \in \mathbb{R}^N$: real power demand
+    \item $\bar{p}_t \in \mathbb{R}^N$: maximum real power generation
+    \item $\bar{f}_t \in \mathbb{R}^M$: real power line flow limit
+    \item $G \in \mathbb{R}^{N \times G}$: generator-to-node mapping matrix
+    \item $K \in \mathbb{R}^{N \times M}$: line-to-node mapping matrix
+    \item $L \in \mathbb{R}^{N \times L}$: load-to-node mapping matrix
+    \item $b \in \mathbb{R}^{M}$: line susceptance
+\end{itemize}
+\paragraph{Functions}
+\begin{itemize}
+    \item $g_t(x_t, z_t): \mathbb{R}^S \times \mathbb{R}^L \to \mathbb{R}$: state-dependent unserved energy costs
+    \item $g_T(x_T): \mathbb{R}^S \to \mathbb{R}$: terminal cost
+    \item $h_t(x_t, z_t): \mathbb{R}^S \times \mathbb{R}^L \to \mathbb{R}^s$: state dynamics
+\end{itemize}
+
+\section{Model Formulation}
+
+\subsection{General Formulation}
+
+We now formulate the multi-period optimal load shedding problem with dynamic unserved energy costs. Our formulation is a multi-period optimal power flow problem with load state dynamics linking successive time periods. We model power flow physics using the linear DC power flow approximation, which ignores reactive power balance, line losses, and voltage magnitude variation.
+
+The objective of our model is to minimize the total dynamic unserved energy costs, which are time-varying functions of the load state $x_t$ and load shed fraction $z_t$ in each time period: $g_t(x_t, z_t)$.
+(Generation costs during power outages are typically orders of magnitude smaller than unserved energy costs and can effectively be ignored.) We also consider a terminal cost term $g_T(x_T)$ in the objective, which is associated with the terminal load state $x_T$. The objective is:
+\begin{align}
+    \text{minimize} \quad & \sum_{t = 0}^{T-1}\, g_t(x_t, z_t) + g_T(x_T) \label{obj:general-objective}
+\end{align}
+A key feature of our formulation is that the unserved energy costs are dynamic, and may depend on time, location, load type, and the history of load shed decisions via the load state variable $x_t$.
+The load state dynamics are represented in our model via the constraints
+\begin{subequations}
+\label{eq:dynamics}
+\begin{align}
+    &x_{t+1} = h_t(x_t, z_t) \label{constr:state-evolution} \\
+    &x_0 = 0 \label{constr:initial-state-and-domain}
+\end{align}
+\end{subequations}
+Constraint \eqref{constr:state-evolution} represents the state evolution as a function of the state $x_t$ and load shed decisions $z_t$ in the current time period; constraint \eqref{constr:initial-state-and-domain} fixes the initial value of the state variable, which we arbitrarily set to 0.
+The physical and operational constraints in our model are the following.
+\begin{subequations}
+\label{eq:constraints}
+\begin{align}
+& G p_t + K f_t = L(d_t - u_t) \label{constr:power-balance}\\ 
+& 0 \leq p_t \leq \bar{p}_t \label{constr:gen-limit}\\
+-&\bar{f}_t \leq f_t \leq \bar{f}_t \label{constr:flow-limit}\\
+& f_t = b \odot K^\top \, \theta_t \label{constr:b-theta}\\
+& u_t = d_t \odot z_t \label{constr:load-shed}
+\end{align}
+Constraint \eqref{constr:power-balance} represents nodal power balance; \eqref{constr:gen-limit} and \eqref{constr:flow-limit} represent generation and transmission line flow limits; and \eqref{constr:b-theta} is the $B\Theta$ representation of the DC power flow approximation. Constraint \eqref{constr:load-shed} couples unserved energy to load shed decisions and thereby enforces $0 \leq u_t \leq d_t$. It is possible to couple different load shed decisions via constraints, e.g., to reflect physical connections between loads or different load shed priorities. However, we do not explicitly consider such constraints here.
+\end{subequations}
+Our general model formulation is then:
+\begin{align}
+    \text{minimize} \quad & \eqref{obj:general-objective} \notag \\
+    \text{subject to} \quad & \eqref{eq:dynamics},\ \eqref{eq:constraints}.
+    \tag{$\mathcal{P}_0$} \label{model:general}
+\end{align}
+
+% \subsection{Dynamic Demand Curves}
+
+% We now present a specific formulation of our model that is of practical relevance. For each load $l \in \mathcal{L}$, consider a linear (inverse) demand curve of the form
+% \begin{align*}
+% v_{lt}(d_l) = \begin{cases}
+% v^{(0)}_{lt} - v^{(1)}_{lt}d_l, &0 \leq d_l \leq d_{lt} \\
+% 0, &d_l > d_{lt}
+% \end{cases}
+% \end{align*}
+% The demand curve represents the marginal willingness-to-pay (WTP) of each consumer of load $l$ in period $t$ to avoid load shed. We assume that $v^{(0)}_{lt}, v^{(1)}_{lt} \geq 0$, and furthermore that $v_{lt}(d_{lt}) \geq 0$, i.e., that the demand curve has a non-negative slope and intercept and that the marginal WTP for energy at the baseline demand level $d_{lt}$ is non-negative. 
+
+% Suppose that $u_{lt} = d_{lt} z_{lt}$ of load $l$ is shed in period $t$. Then, assuming optimal rationing of electricity (i.e., available electricity is distributed to consumers with the highest WTP), the unserved energy cost for load $l$ will be
+% \[
+%     g_{lt}(v^{(0)}_{lt}, v^{(1)}_{lt}, z_{lt}) = \textstyle{\int}_{d_{lt} - u_{lt}}^{d_{lt}} v^{(0)}_{lt} - v^{(1)}_{lt} d_l \,d d_l 
+%     = (v^{(0)}_{lt} - v^{(1)}_{lt} d_{lt}) u_{lt} + \tfrac{1}{2} v^{(1)}_{lt} u_{lt}^2
+% \]
+% and the total unserved energy costs in this period will be
+% \[
+% g_{t}(v^{(0)}_t, v^{(1)}_t, z_t) = \tsum_{l=1}^{L} g_{lt}(v^{(0)}_{lt}, v^{(1)}_{lt}, z_{lt}).
+% \]
+% The marginal WTP to avoid load shed is synonynmous with the value of lost load (VoLL) in the energy economics literature. It is considered a measure of lost consumer utility due to power outages. It is widely recognized that VoLL is a dynamic and context-dependent quantity that may depend on the history of load shed decisions. For instance, a consumer's willingness to pay to avoid an ongoing power outage may increase as duration or magnitude of the outage increases. It may also decrease once power has been restored. To represent these dynamics, we propose to model the demand curve parameters $v^{(0)}_{lt}, v^{(1)}_{lt}$ as state variables with the following dynamics:
+% \begin{subequations}
+% \label{eq:demand-curve-dynamics}
+% \begin{align}
+%     &v^{(i)}_{lt} = \bar{v}^{(i)}_{lt} + x^{(i)}_{lt} \\
+%     &x^{(i)}_{l,t+1} = \alpha^{(i)}_{lt} x^{(i)}_{lt} + \beta^{(i)}_{lt} z_{lt} \\
+%     &x^{(i)}_{l0} = 0
+% \end{align}
+% \end{subequations}
+% for $i = 0, 1$. Here, $\bar{v}^{(i)}_{lt}$ represent the baseline demand curve parameters, and $x^{(i)}_{lt}$ represent dynamic demand curve parameters that depend on the history of load shed decisions. The coefficients $0 < \alpha^{(i)}_{lt} < 1$ may be considered decay rates for the dynamic parameters, and $\beta^{(i)}_{lt} > 0$ are rates of change with respect to the fraction of load shed $z_{lt}$. Thus, positive load shed in one period generally increases the slope and intercept of the demand curve (i.e., the marginal VoLL) in the next period.
+% Observe that $x^{(i)}_{l,t+1} = \alpha^{(i)}_{lt} x^{(i)}_{lt} + \beta^{(i)}_{lt} z_{lt} \geq x^{(i)}_{lt}$ if and only if 
+% $
+% \left[\beta^{(i)}_{lt}/({1 - \alpha^{(i)}_{lt}}) \right] z_{lt} \geq x^{(i)}_{lt}
+% $.
+
+% %In each time period the dynamic demand curve parameters decay at a rate $\alpha^{(i)}_{lt}$ but increase at a rate $\beta^{(i)}_{lt}$ in proportion to the load shed fraction.
+% We may also consider dynamics of the form 
+% \[
+% x^{(i)}_{l,t+1} = \max \{x_{lt} - \alpha^{(i)}_{lt} (1 - z_{lt}) + \beta^{(i)}_{lt} z_{lt}, 0\}.
+% \]
+% Then, $x^{(i)}_{l,t+1} = x^{(i)}_{lt}$ if $z_{lt} = \alpha / (\alpha + \beta)$.
+
+
+% \\~\\
+
+\subsection{Dynamic Value of Lost Load}
+Suppose that the unserved energy costs in each time period are modeled as the inner product of unserved energy decisions $u_t$ and a state-dependent value of lost load vector $v_t \in \mathbb{R}^L$:
+\[
+g_t(v_t, z_t) = (v_t \odot d_t)^\top z_t \equiv v_t^\top u_t
+\]
+In energy economics, the value of lost load (VoLL) is often interpreted as a consumer's willingness-to-pay to avoid a power outage on a per kWh basis. It is used to measure lost consumer utility due to power outages. It is widely recognized that VoLL is a dynamic and context-dependent quantity that may depend on the history of load shed decisions. For instance, a consumer's willingness-to-pay to avoid an ongoing power outage may increase the longer the outage continues. It may also decrease once power has been restored, or once outage length surpasses a threshold beyond which consumers take measures to mitigate unserved energy costs, such as relocating or using backup generation.
+% We propose the following model to represent these dynamics:
+% \begin{subequations}
+% \label{eq:voll-dynamics}
+% \begin{align}
+%     &v_t = v + x_t \\
+%     &x_{t+1} = \alpha_t \odot x_t + \beta_t \odot z_t \label{constr:voll-evolution} \\
+%     &x_0 = 0
+% \end{align}
+% \end{subequations}
+% Here, $v_t$ is the dynamic VoLL, which consists of a static component $v$ and dynamic component $x_t$. The dynamic component decays at a rate $0 \leq \alpha_t \leq 1$ in each time period, but grows at a rate $\beta_t \geq 0$ in proportion to $z_t$. In this model, the VoLL can saturate: since $0 \leq z_{lt} \leq 1$ for load $l$, we have $x_{l,t+1} \leq \alpha_{lt} x_{lt} + \beta_{lt}$. If $x_{lt} \geq \beta_{lt}/(1-\alpha_{lt})$, then
+% \[
+% x_{l,t+1} \leq \frac{\alpha_{lt} \beta_{lt}}{1 - \alpha_{lt}} + \beta_{lt} = \frac{\beta_{lt}}{1 - \alpha_{lt}} \leq x_{lt},
+% \]
+% hence the dynamic VoLL cannot continue to increase even with $z_{lt} = 1$.
+
+%Other models of dynamic VoLL are possible as well.
+% For instance, one may consider alternatives to equation \eqref{constr:voll-evolution} such as
+% \begin{align}
+%     \label{constr:voll-evolution-1}
+%     &x_{t+1} = x_t \odot z_t + \beta_t \odot z_t \tag{\ref{constr:voll-evolution}.1}
+% \end{align}
+% or
+% \begin{align}
+%     \label{constr:voll-evolution-2}
+%     &x_{t+1} \geq x_t - \alpha_t \odot (1 - z_t) + \beta_t \odot z_t \tag{\ref{constr:voll-evolution}.2}\\
+%     &x_t \geq 0 \nonumber
+% \end{align}
+% Equation \eqref{constr:voll-evolution-1} reflects letting $\alpha_t = z_t$ in \eqref{constr:voll-evolution} -- in other words, allowing dynamic VoLL to decrease with the fraction of load served in each period (if power is fully restored, then the dynamic component of VoLL goes to zero in the next period). Equation \eqref{constr:voll-evolution-2} is similar, but the dynamic VoLL diminishes by an amount $\alpha_t \odot (1 - z_t)$ in each period and increases by an amount $\beta_t \odot z_t$ (without being allowed to take negative values).
+%For instance, we may let load state $x_t$ track total exposure to load shed up to time $t$: $x_t = \sum_{t' < t} z_{t'}$
+Most generally, we may let the dynamic VoLL $v_t = v(x_t)$ for some function $v(\cdot)$ mapping the load state $x_t$ to VoLL, and let $x_t$ evolve according to general dynamics \eqref{eq:dynamics}. 
+The multi-period optimal load shedding problem with dynamic VoLL is then:
+\begin{align}
+    \text{minimize} \quad & \sum_{t=0}^{T-1} v(x_t)^\top u_t \notag \\
+    \text{subject to} \quad & \eqref{eq:dynamics},\ \eqref{eq:constraints}.
+    \tag{$\mathcal{P}_1$} \label{model:dynamic-voll}
+\end{align}
+As a specific and practically relevant example, we consider the following model:
+\begin{subequations}
+\label{eq:voll-dynamics}
+\begin{align}
+    &v(x_t) = v + \beta \odot x_t \\
+    &x_{t+1} = (1 - \gamma) \odot x_t + z_t \label{constr:voll-evolution} \\
+    &x_0 = 0
+\end{align}
+\end{subequations}
+In this model, dynamic VoLL consists of a static component $v \geq 0$ and a dynamic component $\beta \odot x_t$. The load state variable $x_t \in \mathbb{R}^L$ tracks the (discounted) cumulative load shed up to period $t$. The parameter $\gamma \in [0,1]^L$ represents discount rates for each load, and the parameter $\beta \in \mathbb{R}^L$ captures the relationship between cumulative load shed and willingness-to-pay to avoid further load shed, both of which may be estimated via econometric studies. Note that $x_t$ and thus $v(x_t)$ can saturate in this model: since $0 \leq z_{lt} \leq 1$ for load $l$, we have $x_{l,t+1} \leq (1-\gamma_l)x_{lt} + 1$. Hence, if $x_{lt} \geq 1/\gamma_l$, then
+\[
+x_{l,t+1} \leq (1 - \gamma_l) / \gamma_l + 1 = (1 / \gamma_l) \leq x_{lt}.
+\]
+Practically, this means that $x_{lt} \leq 1/\gamma_l$ for all $t \in [T]$. Furthermore, to guarantee $v(x_t) \geq 0$ for any load shed sequence, we require that $v_l + \beta_l / \gamma_l \geq 0$ for each load $l \in \mathcal{L}$.
+
+The sign of $\beta$ is of particular importance in this model: if $\beta > 0$, then VoLL increases with cumulative load shed; otherwise VoLL may decrease with cumulative load shed. Intuitively, the former situation favors load shed sequences with short power outages rotating among many loads, whereas the latter favors longer outages among a small subset of loads. This has important implications for fairness in multi-period optimal load shedding, which we study in our experiments.
+
+\subsection{Incorporating Fairness}
+
+Fairness objectives and constraints are popular approaches in the optimal load shedding literature. The basic premise of these approaches is to promote fairness in load shedding decisions by introducing penalties or constraints for large discrepancies between consumers in terms of exposure to load shedding. We have highlighted several examples from the literature in section \ref{sec:background}.
+
+Fairness objectives are related to dynamic unserved energy costs in that they track and penalize state variables in the objective. However, fairness objectives generally do not include dynamic load shed penalties or stage costs that directly depend on state variables, as in problems \eqref{model:general} or \eqref{model:dynamic-voll}. Instead, fairness objectives may be regarded as special instances of the terminal cost $g_T(x_T)$, and may thus be incorporated into our framework. Likewise, fairness constraints may be regarded as constraints on the terminal state, or may be recast as fairness objectives via penalty methods.
+
+\begin{subequations}
+\label{eq:fairness}
+As a concrete example, consider the fairness objective of penalizing maximum cumulative load shed of any load. We introduce the state variable $y_t$ to track cumulative load shed:% $y_{t+1} = y_t + z_t$, $y_0 = 0$.
+\begin{align}
+    &y_{t+1} = y_t + z_t \\
+    &y_0 = 0
+\end{align}
+It is easy to see that the terminal state tracks the total load shed $y_T = \sum_{t=0}^{T-1} z_t$.
+The fairness objective may then be expressed via the terminal cost function
+\begin{align}
+g_T(y_T) = \max \{ y_{lT} : l \in \mathcal{L}\}. \nonumber
+\end{align}
+A closely related fairness constraint limits cumulative load shed by some fraction of total load shed:
+\begin{align}
+y_{lT} \leq (1 + \epsilon) \frac{1}{L}\sum_{l'=1}^{L} y_{l'T}. \label{constr:fairness}
+\end{align}
+Many fairness objectives and constraints that have been proposed in the literature may thus be incorporated into our framework via terminal costs or terminal state constraints.
+\end{subequations}
+
+\subsection{Energy-Limited Resources}
+
+The basic model formulation \eqref{model:general} only considers conventional (thermal or renewable) generators whose real power generation in each time period is constrained to a box $0 \leq p_t \leq \bar{p}_t$. However, large quantities of battery storage or hydropower resources are now present in many modern power systems. These resources are ``energy-limited" in the sense that their total power output over multiple time periods is constrained by an energy budget. 
+
+In the context of multi-period optimal load shedding, energy-limited resources further couple load shed decisions across time periods. In particular, when generation shortages arise due to energy budget constraints, energy-limited resources are effectively able to shift load shed between time periods. Grid operators therefore must co-optimize load shed decisions and energy-limited resource dispatch to lower unserved energy costs -- for example, by trading off the duration and magnitude of power outages.
+Our model enables this co-optimization and furthermore endogenously optimizes these tradeoffs via dynamic unserved energy costs. This is not the case for single-period or static optimal load shedding models, in which the timing or sequence of load shed decisions does not affect unserved energy costs.
+
+For completeness, we now present formulations of energy-limited resource dispatch for battery storage or hydropower that may be incorporated into our model. These formulations are quite standard in the literature.
+
+Let $\mathcal{S} = \{1, 2, ..., s'\}$ be the set of energy storage resources on the grid, and let $S \in \mathbb{R}^{N \times S'}$ be a matrix that maps storage resources to nodes. Let $p_t^-, p_t^+ \in \mathbb{R}^{S'}$ respectively be storage discharging and charging decisions, let $e \in \mathbb{R}^{S'}$ be storage state-of-charge, and let $\eta, \bar{p}^s_t, \bar{e}^s_t \in \mathbb{R}^{S'}$ represent round-trip charging efficiency, maximum charge/discharge rate, and maximum state-of-charge, respectively, for each storage resource. We model storage dispatch with the following constraints:
+\begin{subequations}
+\label{eq:storage-constraints}
+\begin{align}
+    0& \leq p^+_t, p^-_t \leq \bar{p}^s_t \label{constr:max-charge-discharge} \\
+    0& \leq e_t \leq \bar{e}^s_t \label{constr:max-soc} \\
+    e_{t+1}& =e_t - p_t^- + \eta p_t^+ \label{constr:soc-tracking} \\
+    e_0 & = e_T \label{constr:soc-loop}
+\end{align}
+\end{subequations}
+Constraint \eqref{constr:max-charge-discharge} represents storage charging and discharging limits; \eqref{constr:max-soc} represents state-of-charge limits; \eqref{constr:soc-tracking} represents state-of-charge tracking across time periods; and \eqref{constr:soc-loop} couples the initial and final state-of-charge. Constraint \eqref{constr:soc-loop} is not strictly required, but perhaps adds realism to the model: storage must enter the next day with the same energy budget with which it began this day.
+
+Let $\mathcal{H} = \{1, 2, ..., H'\}$ be the set of hydro resources on the grid, and let $H \in \mathbb{R}^{N \times H'}$ be a matrix that maps hydro resources to nodes. Let $p^h \in \mathbb{R}^{H'}$ be hydro generation decisions, and let $\bar{p}^h_t, \bar{r}_t, \bar{e}^h \in \mathbb{R}^{H'}$ respectively be hourly generation limits, ramp rate limits, and daily energy budgets for each hydro resource. We model hydro dispatch with the following constraints:
+\begin{subequations}
+\label{eq:hydro-constraints}
+\begin{align}
+    0 \leq \, &p^h_t \leq \bar{p}^h_t \label{constr:hydro-limit} \\
+    \textstyle{\sum}_{t=0}^{T-1} &p^h_t \leq \bar{e}^h \label{constr:hydro-energy-budget} \\
+    -r_t \leq \, p&^h_{t+1} - p^h_t \leq r_t \label{constr:hydro-ramp-limit}
+\end{align}
+\end{subequations}
+Constraint \eqref{constr:hydro-limit} represents hydro generation limits; \eqref{constr:hydro-energy-budget} represents the daily hydro energy budget constraint; and \eqref{constr:hydro-ramp-limit} represents ramp rate limits for hydro resources.
+
+Storage and hydro resources may be added to the power balance constraint \eqref{constr:power-balance} as follows:
+\begin{align}
+    G p_t + S(p^-_t - p^+_t) + H p^h_t + K f_t = L(d_t - u_t) \tag{\ref{constr:power-balance}}
+\end{align}
+We may then extend model \eqref{model:general} or \eqref{model:dynamic-voll} by adding constraints \eqref{eq:storage-constraints} and \eqref{eq:hydro-constraints} to the formulation.
+
+% We may also consider the constraints
+% \begin{subequations}
+% \begin{align}
+%     &v_t = v + x_t \\
+%     &x_{t+1} \geq x_t - \alpha_t \odot (1 - z_t) + \beta_t \odot z_t \\
+%     &x_t \geq 0 \\
+%     &x_0 = 0
+% \end{align}
+% \end{subequations}
+% to represent the nonlinear dynamics $h_t(x_t, z_t) =  \max\{0, x_t - \alpha_t \odot (1 - z_t) + \beta_t \odot z_t\}$. Here, the dynamic VoLL only changes in proportion to either $1 - z_t$ or $z_t$, and is bounded below by $v$.
+
+% \subsection{Dynamic Demand Curves}
+
+% Suppose that the unserved energy cost for load $i \in \mathcal{L}$ in each time period is calculated by integrating a linear inverse demand curve $v_{it}(q) = \epsilon_{it} (d_{it} - q) $ over $q \in [d_{it} - u_{it}, d_{it}]$:
+% \[
+% g_{it}(\epsilon_{it}, z_{it}) 
+% = \textstyle{\int}_{d_{it} - u_{it}}^{d_{it}} \epsilon_{it} (d_{it} - q) d q 
+% = \tfrac{1}{2} \epsilon_{it} u_{it}^2 = \tfrac{1}{2} (\epsilon_{it} d_{it}^2) z_{it}^2
+% \]
+% The total unserved energy costs in each time period are then:
+% \[
+% g_t(\epsilon_t, z_t)  = \textstyle{\sum}_{i=1}^{l} g_{it}(\epsilon_{it}, z_{it}) = \textstyle{\sum}_{i=1}^{l} \tfrac{1}{2} (\epsilon_{it} d_{it}^2) z_{it}^2
+% \]
+% Here, $\epsilon_{it}$ is the slope of the inverse demand curve for load $i$. By integrating the demand curve, the cost calculation implies that electricity may be optimally rationed among consumers according to their willingness-to-pay for load $i$. Such would be the case in a world of ubiquitous price-responsive smart devices. In this setting, we consider the possibility of dynamic inverse demand curve slopes. For instance, suppose that $\epsilon_{t}$ evolves according to following dynamics:
+% \begin{subequations}
+% \label{eq:slope-dynamics}
+% \begin{align}
+%     &\epsilon_t = \epsilon + x_t \\
+%     &x_{t+1} = \alpha_t \odot x_t + \beta_t \odot z_t \\
+%     &x_0 = 0
+% \end{align}
+% \end{subequations}
+% The dynamics here are similar to \eqref{eq:voll-dynamics} and have a similar interpretation: the slope of the demand curve consists of a static component $\epsilon$ and dynamic component $x_t$, where $x_t$ decays at a rate $0 \leq \alpha_t \leq 1$ and increases at a rate $\beta_t \geq 0$ in proportion to $z_t$. These dynamics couple the demand elasticity to the history of load shed decisions.
+
+% \subsection{Demand Rebound Effects}
+
+% Suppose that unserved energy costs in each time period are modeled as the inner product of unserved energy decisions $u_t$ and a static value of lost load vector $v \in \mathbb{R}^L$:
+% \[
+% g_t(d_t, z_t) = v^\top u_t = (v \odot d_t)^\top z_t.
+% \]
+% Furthermore, suppose that demand is coupled across time periods by \textit{rebound demand effects}, in which load shedding in one period contributes to an increase or ``rebound" in demand in subsequent time periods. Many load types, including loads with deadlines such as electric vehicle charging, or thermostatically controlled loads such as space heating or cooling, may experience rebound demand effects after a power outage. We propose the following model to represent rebound demand effects:
+% \begin{subequations}
+% \begin{align}
+%     &d_t = b_t + r_t \\
+%     &r_{t+1} = z_t \odot r_t + \gamma_t \odot u_t \label{constr:rebound-demand-dynamics} \\
+%     &r_0 = 0
+% \end{align}
+% \end{subequations}
+% Here, $b_t \geq 0$ represents baseline demand in each time period (a fixed parameter), and $r_t \geq 0$ represents rebound demand in each time period (a state variable).
+% Note that the demand $d_t$ is now a function of a state variable, and no longer a fixed parameter as in the general formulation.
+% Furthermore, since $d_t$ appears in the right-hand side of the power balance constraint \eqref{constr:power-balance}, rebound demand must either be served or shed in each time period.
+% Note also that since $u_t = d_t \odot z_t$, the fractional load shed decision $z_t \in [0,1]$ now represents the fraction of \textit{total} (baseline plus rebound) demand that is shed in each time period.
+% In each time period, fraction $0 \leq \gamma_t \leq 1$ of the unserved energy contributes to rebound demand in the next period; however, a fraction $1 - z_t$ of rebound demand is also served in the current time period.
+
+% \subsection{Solution via the Min-$H$ Method}
+
+% In this section, we propose algorithm \eqref{alg:min-h} to solve \eqref{model:general}.
+% This is the so-called ``min-$H$" method (also known as the Method of Successive Approximations) from the optimal control literature. Under suitable conditions, the min-$H$ algorithm \eqref{alg:min-h} converges to a local minimum of problem \eqref{model:general}.
+
+% \begin{algorithm}[t]
+% \caption{Min-H Method for Multi-Period Optimal Load Shedding}
+% \label{alg:min-h}
+% \begin{algorithmic}[1]
+% \Require Initial load shed sequence $\mathbf{z}^0 = (z_0^0, z_1^0, \ldots, z_{T-1}^0) \in \mathcal{Z}$.
+% \vspace{0.5em}
+% \State $k \gets 0$
+% \vspace{0.5em}
+% \Repeat
+%     \vspace{0.5em}
+%     \State Compute the state trajectory for $t=0,\ldots,T-1$:
+%     \[
+%     x_0^k=0,\qquad
+%     x_{t+1}^k=h_t(x_t^k,z_t^k)
+%     \]
+%     \State Compute the costate trajectory for $t=T-1,\ldots,0$:
+%     \[
+%     \lambda_T^k=\nabla g_T(x_T^k),\qquad
+%     \lambda_t^k=
+%     \nabla_x g_t(x_t^k,z_t^k)
+%     +\nabla_x h_t(x_t^k,z_t^k)^\top\lambda_{t+1}^k,
+%     \]
+%     \State Solve the minimum-Hamiltonian subproblem:
+%     \begin{align*}
+%     \hat{\mathbf{z}}^k
+%     \in\arg\min
+%     \quad &\sum_{t=0}^{T-1}
+%     H_t(x_t^k,z_t,\lambda_{t+1}^k)\\
+%     \text{s.t.}\quad &\mathbf{z} \in \mathcal{Z}
+%     \end{align*}
+%     \qquad where $H_t(x_t,z_t,\lambda_{t+1})=g_t(x_t,z_t)+\lambda_{t+1}^\top h_t(x_t,z_t)$.
+%     \vspace{1em}
+%     \State Update the load shed sequence with selected step size $\eta^k \in (0, 1)$:
+%     \[
+%     \mathbf{z}^{k+1}=\mathbf{z}^k+\eta^k(\hat{\mathbf{z}}^k-\mathbf{z}^k).
+%     \]
+%     \State $k\gets k+1$
+%     \vspace{0.5em}
+% \Until{a suitable stopping criterion is satisfied}
+% \vspace{0.5em}
+% \Ensure Final load shed sequence $\mathbf{z}^k$
+% \end{algorithmic}
+% \end{algorithm}
+
+% Observe that the set of feasible load shed schedules is defined by the operational constraints \eqref{eq:constraints}:
+% \[
+% \mathcal{Z} = \{\mathbf{z} \in [0,1]^{LT} ~|~ \exists\, (p_t, f_t, \theta_t, u_t) \text{ satisfying } \eqref{eq:constraints}, \eqref{eq:storage-constraints}, \eqref{eq:hydro-constraints} ~\forall t \in [T-1]\}
+% \]
+% Since the operational constraints are all linear equality or inequality constraints, the feasible set $\mathcal{Z} \subseteq [0,1]^{LT}$ is convex. The general formulation \eqref{model:general} thus has the following structure:
+% \begin{equation}
+% \tag{\ref{model:general}}
+% \begin{aligned}
+%     \text{minimize} \quad &\sum_{t=0}^{T-1} g_t(x_t, z_t) + g_T(x_T) && \\
+%     \text{subject to:} \quad  &x_{t+1} = h_t(x_t, z_t) &&\forall t \in [T-1] \\
+%     & x_0 = 0 \\
+%     &\mathbf{z} \in \mathcal{Z} 
+% \end{aligned}
+% \end{equation}
+% where $\mathcal{Z}$ is a convex set. Thus, algorithm \eqref{alg:min-h} maintains a feasible load shed schedule in each iteration and may be viewed as a ``feasible direction" method. Furthermore, under suitable conditions, 
+% %-- for instance, if $g_t(x_t, u_t)$ and $h_t(x_t, u_t)$ are (entry-wise) convex in $u_t$, and if $g_t(x_t, u_t)$, $g_T(x_T)$, and $h_t(x_t, u_t)$ are (entry-wise) non-decreasing in $x_t$ --
+% the Hamiltonian subproblem in each iteration will be convex, and can be solved efficiently using standard convex optimization methods. Convexity of the Hamiltonian furthermore implies that $\hat{\mathbf{z}}^k - \mathbf{z}^k$ is a descent direction for the objective \eqref{obj:general-objective}, hence a suitable step size can be selected to monotonically decrease the objective \eqref{obj:general-objective}.
+
+% By the Pontryagin minimum principle, any optimal load shed sequence $\mathbf{z}^*$ for \eqref{model:general} must be a fixed point of the minimum-Hamiltonian update when evaluated at its corresponding state and co-state trajectories $\mathbf{x}^*$ and $\bm{\lambda}^*$:
+% \[
+%     \mathbf{z}^* \in \argmin_{\mathbf{z} \in \mathcal{Z}} \sum_{t=0}^{T-1} H_t(x_t^*, z_t, \lambda^*_{t+1}).
+% \]
+% The min-$H$ algorithm essentially does fixed-point iteration for the minimum-Hamiltonian update by alternating between forward simulation of the state trajectory, backward propagation of the costate trajectory, and minimization of the resulting Hamiltonian.
+
+\section{Case Studies}
+
+\subsection{Test Systems}
+
+We developed modified versions of the IEEE RTS-GMLC test system, a synthetic 73-bus transmission network with high penetrations of renewable generation \citep{barrows2019ieee}. The RTS-GMLC model provides one year of geospatially consistent load, wind, solar, and hydro time series data at 5 minutes resolution. We created two modified versions of RTS-GMLC for the purpose of studying optimal load shedding (OLS) under high demand and high renewables/storage penetration. We dubbed these the RTS-OLS and RTS-OLS-HR test systems. For both RTS-OLS and RTS-OLS-HR, we increased the demand at each bus by 20\% to induce more frequent load shedding events. Within RTS-OLS-HR, we also added 1500 MW of solar, 500 MW wind, and 500 MW of 4-hour battery storage, and retired 997 MW of coal generation. The three test systems are compared in Figure \ref{fig:system-comparison}.
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{figures/system_comparison.pdf}
+    \caption{Comparison of the RTS-GMLC test system with the two modified test systems used in our case studies.}
+    \label{fig:system-comparison}
+\end{figure}
+
+In our simulations, we used the original load and renewables time series data provided by RTS-GMLC down-sampled to hourly resolution and appropriately rescaled. We also simulated random generator forced outage time series based on the forced outage characteristics of each unit. We simulated 100 year-long forced outage scenarios for both test systems to obtain a sizable sample of load shedding scenarios ($n = 325$ across both test systems). Reliability statistics from our simulations are presented in Table \ref{tab:reliability}. We distinguish load shedding scenarios that are driven by insufficient generation capacity (capacity-limited events) versus insufficient energy storage capacity (storage-limited events). Notably, a larger fraction of load shedding scenarios were driven by energy storage limitations in RTS-OLS-HR, which has a higher share of renewables and storage.
+
+\begin{table}[t]
+\centering
+\caption{Reliability statistics of the two test systems, estimated from 100 replicate
+years of hourly chronological simulation.
+Uncertainties are $\pm 1$ standard error across replicate years. LOLE/LOLH count
+days/hours with load shedding risk; EUE reports MWh of unserved energy per year.
+Event duration is measured as the number of hours with load shedding risk, consistent with LOLH.}
+\label{tab:reliability}
+\begin{tabular}{lcc}
+\toprule
+ & RTS-OLS & RTS-OLS-HR \\
+\midrule
+LOLE (days/year)                        & $1.98 \pm 0.18$ & $1.27 \pm 0.15$ \\
+LOLH (hours/year)        & $5.10 \pm 0.57$ & $6.62 \pm 0.84$ \\
+EUE (MWh/year)                       & $949 \pm 143$   & $999 \pm 180$   \\
+\midrule
+Total Load Shedding Events      & $198$ & $127$ \\
+\quad Duration        & $2.6$ hrs & $5.2$ hrs \\
+\quad Magnitude      & $479$ MWh  & $787$ MWh  \\
+Capacity-Limited Events            & $153$ & $41$  \\
+\quad Duration        & $1.9$ hrs & $1.4$ hrs \\
+\quad Magnitude      & $252$ MWh  & $113$ MWh  \\
+Storage-Limited Events             & $45$  & $86$  \\
+\quad Duration        & $4.9$ hrs & $7.0$ hrs \\
+\quad Magnitude      & $1{,}254$ MWh & $1{,}108$ MWh \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Model Specifications}
+
+We studied optimal load shedding with dynamic VoLL \eqref{model:dynamic-voll} in the RTS-OLS and RTS-OLS-HR test systems. Our model of dynamic VoLL is based on equation \eqref{eq:voll-dynamics} with the following parameters:
+\begin{itemize}
+    \item \textit{Baseline VoLL:} $v = 22 $ \$/kWh
+    \item \textit{VoLL sensitivity:} $\beta = -12$ \$/kWh
+    \item \textit{Discount rate:} $\gamma = 0.6$
+\end{itemize}
+We selected these values by fitting equation \eqref{eq:voll-dynamics} to the data published in the \textit{ICE Calculator 2.0} study \citep{larsen2026ice}. The authors conducted extensive econometric surveys to build models of unserved energy costs as a function of power outage duration for both residential and non-residential consumers. Our VoLL model predictions are close to the estimated VoLL of residential consumers in the study. Note that negative VoLL sensitivity ($\beta < 0$) implies that VoLL decreases with load shed exposure. For the sake of comparison, we studied a second model in which we flipped the sign of $\beta$ to reflect VoLL \textit{increasing} with load shed exposure. Thus, our case studies compared two different models of dynamic VoLL in two different test power systems.
+As a final added layer in our model, we included the fairness constraint \eqref{eq:fairness} to study the ``cost of fairness" for $\beta > 0$ and $\beta < 0$.
+
+\subsection{Results}
+
+We simulated load shedding events in RTS-OLS and RTS-OLS-HR with $\beta > 0$ and $\beta < 0$, and with and without the fairness constraint \eqref{eq:fairness}. We solved the optimal load shedding problem using Gurobi's spatial branch-and-bound solver with a single thread and a time limit of 1800\,s. For many of the load shedding events we studied with $\beta < 0$ and the fairness constraint included, the solver reached the time limit before reducing the optimality gap to within our relative tolerance of $0.01\%$. A substantial fraction ($18\%$) of the reported optimality gaps were above 5\%, and the worst gap was $54\%$. We believe that the large optimality gaps stem from the solver being unable to reduce the lower bound and that the incumbent solutions were near-globally optimal, but cannot confirm this. In our results, we report the costs of the incumbent solutions, which are upper bounds on the true minimum unserved energy costs.
+
+The main result we report is the average annual unserved energy costs of each case (Table \ref{tab:cost2x2}). Notably, the unserved energy costs are the same both with and without the fairness constraint for $\beta > 0$. In other words, there is no cost associated with the fairness constraint in this model, indicating that the dynamic unserved energy cost objective is aligned with fairness in this case. On the other hand, the unserved energy costs are dramatically different with and without the fairness constraint for $\beta < 0$: the cost difference is between $35$--$55$\% for the two test systems. This is evidence that the dynamic unserved energy cost objective is misaligned with fairness. This result is intuitive: if VoLL decreases with load shed exposure, then it is optimal to shed the same loads for the entire duration of the event. Fairness constraints make this impossible, and therefore induce higher unserved energy costs. However, these costs are spread more fairly among consumers.
+
+We note that the total unserved energy does not change when we alter the model parameters. The cost differences only reflect (a) changes to the objective function ($\beta > 0$ or $\beta < 0$) and constraints (with or without the fairness constraint) and (b) resulting changes to optimal dispatch and load shedding decisions. Figure \ref{fig:panels} shows dispatch and load shedding decisions for a particular event in our sample for RTS-OLS-HR. The load shedding and storage dispatch decisions are markedly different across the four model configurations. For $\beta > 0$ (with or without the fairness constraint), load shedding is characterized by short, deep power outages that rotate among loads. For $\beta < 0$ without the fairness constraint, load shedding is concentrated at a handful of buses for the full event duration, reflecting a highly inequitable distribution of unserved energy costs. When the fairness constraint is introduced, load shedding is spread among a larger subset of buses, but outages tend to be longer and shallower at these buses. These results provide clear evidence that our approach endogenously optimizes the duration, magnitude, and frequency of power outages. Furthermore, different models of dynamic unserved energy costs lead to very different load shedding patterns.
+
+We also note that event type (capacity-limited or storage-limited) appears to have significant bearing on unserved energy costs. Capacity-limited events, in which load shedding is driven by insufficient generation capacity to meet demand, have generally lower costs and do not seem to differ as dramatically when $\beta > 0$ or $\beta < 0$. These events are typically shorter in both test systems, hence there is less opportunity for dynamic unserved energy costs to play a role in load shedding decisions. On the other hand, storage-limited events, in which load shedding is driven by insufficient energy storage capacity to meet demand (and which are more prevalent in RTS-OLS-HR), differ dramatically when $\beta > 0$ and $\beta < 0$. This indicates that the majority of the unserved energy cost differences we observe stem from storage-limited events. Furthermore, as load shedding event duration appears to increase with storage duration, so do dynamic unserved energy costs. Thus, dynamic unserved energy costs become a more important factor in load shedding decisions in systems with high penetrations of storage resources.
+
+\begin{table*}[t]
+\centering
+\caption{Expected annual unserved energy costs for RTS-OLS and RTS-OLS-HR under
+dynamic VoLL, split by event type. $^{*}$Incumbent solution cost; several days hit the 1800\,s time limit in Gurobi.}
+\label{tab:cost2x2}
+\begin{tabular}{lcccc}
+\toprule
+(M\$/yr) & \multicolumn{2}{c}{RTS-OLS ($n = 196$)} & \multicolumn{2}{c}{RTS-OLS-HR ($n = 122$)} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+ & $\beta > 0$ & $\beta < 0$ & $\beta > 0$ & $\beta < 0$ \\
+\midrule
+Without Fairness       & $20.70$ & $12.55$     & $21.26$ & $8.50$ \\
+\quad Capacity-Limited & $8.43$  & $6.08$      & $1.02$  & $0.90$ \\
+\quad Storage-Limited  & $12.27$ & $6.46$      & $20.24$ & $7.60$ \\
+\midrule
+With Fairness          & $20.70$ & $19.40^{*}$ & $21.26$ & $18.98^{*}$ \\
+\quad Capacity-Limited & $8.43$  & $8.19$      & $1.02$  & $1.01$ \\
+\quad Storage-Limited  & $12.27$ & $11.21$     & $20.24$ & $17.97$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[p]
+\centering
+
+\includegraphics[width=0.92\textwidth]{figures/dispatch_panel_RTS-ORB-HR_seed78_2020-07-26.pdf}
+
+\vspace{1em}
+
+\includegraphics[width=0.92\textwidth]{figures/load_shed_panel_RTS-ORB-HR_seed78_2020-07-26.pdf}
+
+\caption{Optimal load shedding for RTS-OLS-HR on 2020-07-26, a 5{,}582~MWh unserved energy event spanning eight hours, for $\beta > 0$ and $\beta < 0$, and with and without the fairness constraint. \textit{Top Panel:} hourly dispatch by resource type. \textit{Bottom Panel:} fractional load shed decisions by bus.}
+\label{fig:panels}
+\end{figure*}
+
+\section{Discussion}
+
+Considering dynamic unserved energy costs in optimal load shedding is a natural step towards reducing the costs associated with power outages. We propose a novel framework for incorporating models of dynamic unserved energy costs into optimization models for multi-period load shedding. Our results show that this approach endogenously optimizes the duration, magnitude, and frequency of power outages. Furthermore, we find that this framework has important implications for fairness in load shedding: our experiment results bear out the intuition that if marginal unserved energy costs increase with load shed exposure, then cost minimization may align with fairness objectives. However, if marginal unserved energy costs decrease with load shed exposure, then cost minimization may be misaligned with fairness.
+Recent econometric studies such as \citet{larsen2026ice} suggest that marginal unserved energy costs may actually decrease with event duration.
+Therefore, fair load shedding protocols and outage rotation may increase total unserved energy costs. However, this is not a reason not to incorporate fairness into load shedding: as we have mentioned, fairness constraints serve a practical purpose by fairly distributing system costs that cannot easily be quantified or redistributed by a utility.
+
+It is also important to discuss some of the fraught aspects of incorporating econometric models of unserved energy costs into power grid operations. It is noted in both \cite{larsen2026ice} and \cite{gorman2022quest} that willingness-to-pay to avoid a power outage is a somewhat subjective way to measure unserved energy costs, as a consumer's willingness-to-pay for a good tends to correlate with their wealth or income. Furthermore, there is an order-of-magnitude discrepancy between the reported interruption costs for residential and non-residential customers in \citet{larsen2026ice}. Outage costs for non-residential customers are often associated with opportunity costs and lost business productivity, whereas costs for residential customers are less tangible and mostly associated with inconvenience or indirect costs. If one were to base load shedding decisions only on reported willingness-to-pay to avoid load shedding, the results might be highly inequitable: residential customer load would invariably be shed before non-residential customers, low-income consumers' load may be shed before that of high income consumers. These considerations point to the importance of differentiating between the \textit{social} versus \textit{private} costs associated with power outages. Arguably, it is the former type of cost that should be considered in load shedding models. Furthermore, this discussion again highlights the necessity of incorporating fairness constraints into load shedding models.
+
+On a more practical level, we also should note that some models of dynamic unserved energy costs may be much more difficult to incorporate into optimal load shedding than others. Our study considers only a relatively simple model of linear state dynamics and linear VoLL. The result is still a non-convex quadratic program that is already NP-hard to solve. More complicated models may be even more difficult to solve. In practice, it is important to strike a balance between the realism, simplicity, and scalability of a load shedding model.
+
+\section{Conclusion}
+
+We propose a novel approach to incorporate dynamic unserved energy costs into multi-period optimal load shedding. We provide a general model formulation, as well as a specific formulation based on a dynamic model of the value of lost load. We demonstrated our framework within a modified RTS-GMLC test system, and calibrated our model using results from a recent econometric survey study on dynamic unserved energy costs. Through our case studies, we demonstrated the ability of our framework to co-optimize load shedding decisions with energy-limited resource (storage) dispatch. Our approach endogenously optimizes the duration, magnitude, and frequency of power outages. Our case studies also demonstrated the importance of incorporating fairness constraints into optimal load shedding, and how dynamic unserved energy cost objectives may either be aligned or misaligned with fairness. Future work should extend our framework to more realistic power flow models, design efficient solution methods, demonstrate the approach on larger test systems, and incorporate realistic, data-driven models of dynamic unserved energy costs.
+
+\section*{Acknowledgment}
+
+The authors thank Ed Dowling and Jack Agopian for useful discussions about this work, and for their contributions to a previous iteration of this work.
+
+\bibliographystyle{IEEEtranN}
+\bibliography{references}
+
+\end{document}

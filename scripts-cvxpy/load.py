@@ -4,13 +4,13 @@ import cvxpy as cp
 
 from component import Component, T
 
-# Flat value of lost load, $/MWh. Placeholder.
-DEFAULT_VOLL = 1e4
+# Flat value of lost load, $/MWh.
+DEFAULT_VOLL = 2.2e4
 
 # Discomfort dynamics: x[t+1] = (1 - GAMMA) x[t] + load_shed[t], and the
 # marginal cost of load shed rises by BETA per unit of x.
-GAMMA = 0.3
-BETA = DEFAULT_VOLL
+GAMMA = 0.6
+BETA = 1.2e4
 
 
 class Load(Component):
@@ -30,6 +30,7 @@ class Load(Component):
         self.load_type = data["Load Type"]
         self.peak_load = data["Peak MW"]
         self.static_voll = DEFAULT_VOLL
+        self.beta = BETA
 
         # Initialize node, profile
         self.node = None
@@ -88,5 +89,5 @@ class Load(Component):
     def hamiltonian_expression(self):
         """Per-load min-H objective: static cost + state cost + costate term."""
         return (cp.sum(cp.multiply(self.voll, self.unserved_energy))
-                + cp.sum(cp.multiply(BETA * self.x[:-1], self.unserved_energy))
+                + cp.sum(cp.multiply(self.beta * self.x[:-1], self.unserved_energy))
                 + cp.sum(cp.multiply(self.lam[1:], self.load_shed)))

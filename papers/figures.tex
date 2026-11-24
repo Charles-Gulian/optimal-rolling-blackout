@@ -1,0 +1,38 @@
+% Requires \usepackage{graphicx} and \usepackage{subcaption}
+% Paths are relative to papers/; alternatively set
+%   \graphicspath{{../figures/}}
+% and drop the ../figures/ prefix below.
+
+\begin{figure}[p]
+\centering
+
+\begin{subfigure}{\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]%
+  {../figures/dispatch_panel_RTS-ORB-HR_seed78_2020-07-26.pdf}
+  \caption{Hourly dispatch by technology.}
+  \label{fig:panel_dispatch}
+\end{subfigure}
+
+\vspace{1.5em}
+
+\begin{subfigure}{\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]%
+  {../figures/load_shed_panel_RTS-ORB-HR_seed78_2020-07-26.pdf}
+  \caption{Per-bus load shed fraction $z_{l,t}$, time running downward.}
+  \label{fig:panel_shed}
+\end{subfigure}
+
+\caption{Optimal load shedding for RTS-OLS-HR on 2020-07-26 under outage
+seed~78, a 5{,}582~MWh storage-limited event spanning eight hours, for each
+combination of the VoLL sensitivity $\beta$ and the fairness constraint. The
+lexicographic cap fixes total unserved energy, so all four cases shed the same
+energy and differ only in where and when. With $\beta < 0$ and no fairness
+constraint, shedding collapses onto six of 51 buses that absorb 84\% of the
+total (max/mean $= 9.47$); fairness at $\varepsilon = 1$ binds exactly at
+max/mean $= 2.00$ and spreads it across 27 buses. With $\beta > 0$ the
+unconstrained optimum already spreads across 29 buses at max/mean $= 1.82$,
+inside the cap, so fairness is nearly slack and costs almost nothing.}
+\label{fig:panels}
+\end{figure}

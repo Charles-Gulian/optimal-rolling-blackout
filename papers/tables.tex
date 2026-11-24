@@ -1,0 +1,75 @@
+% Requires \usepackage{booktabs}
+
+\begin{table}[t]
+\centering
+\caption{Reliability statistics of the two test systems, estimated from 100 replicate
+years of hourly chronological simulation.
+Uncertainties are $\pm 1$ standard error across replicate years. LOLE/LOLH count
+days/hours with load shedding risk; EUE reports MWh of unserved energy per year.
+Event duration is measured in critical hours, consistent with LOLH.}
+\label{tab:reliability}
+\begin{tabular}{lcc}
+\toprule
+ & RTS-OLS & RTS-OLS-HR \\
+\midrule
+LOLE (days/year)                        & $1.98 \pm 0.18$ & $1.27 \pm 0.15$ \\
+LOLH (hours/year)        & $5.10 \pm 0.57$ & $6.62 \pm 0.84$ \\
+EUE (MWh/yr)                       & $949 \pm 143$   & $999 \pm 180$   \\
+\midrule
+Total Load Shedding Events      & 198 & 127 \\
+\quad mean duration (h)         & $2.58$ & $5.21$ \\
+\quad mean magnitude (MWh)      & $479$  & $787$  \\
+Capacity-Limited Events            & 153 & 41  \\
+\quad mean duration (h)         & $1.88$ & $1.41$ \\
+\quad mean magnitude (MWh)      & $252$  & $113$  \\
+Storage-Limited Events             & 45  & 86  \\
+\quad mean duration (h)         & $4.96$ & $7.02$ \\
+\quad mean magnitude (MWh)      & $1{,}254$ & $1{,}108$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Composition of the two test systems. Both are the RTS-GMLC
+73-bus network and share an identical load model; they differ only in
+generation. Units include storage and are counted as modelled, after the
+unit-type filter that excludes CSP and synchronous condensers (158 and 172
+raw rows respectively). Lines include transformers.}
+\label{tab:systems}
+\begin{tabular}{lcc}
+\toprule
+ & RTS-ORB & RTS-ORB-HR \\
+\midrule
+Buses                      & 73 & 73 \\
+\quad of which load buses  & 51 & 51 \\
+Lines                      & 120 & 120 \\
+Units                      & 154 & 168 \\
+\midrule
+Installed capacity (MW)    & 14{,}350 & 16{,}353 \\
+Peak load (MW)             & 10{,}260 & 10{,}260 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Expected annual unserved energy costs for RTS-OLS and RTS-OLS-HR under
+dynamic VoLL, split by event type. $^{*}$Incumbent solution cost; several days hit the 1800\,s time limit in Gurobi.}
+\label{tab:cost2x2}
+\begin{tabular}{lcccc}
+\toprule
+(M\$/yr) & \multicolumn{2}{c}{RTS-OLS ($n = 196$)} & \multicolumn{2}{c}{RTS-OLS-HR ($n = 122$)} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+ & $\beta > 0$ & $\beta < 0$ & $\beta > 0$ & $\beta < 0$ \\
+\midrule
+Without Fairness       & $20.70$ & $12.55$     & $21.26$ & $8.50$ \\
+\quad capacity-limited & $8.43$  & $6.08$      & $1.02$  & $0.90$ \\
+\quad storage-limited  & $12.27$ & $6.46$      & $20.24$ & $7.60$ \\
+\midrule
+With Fairness          & $20.70$ & $19.40^{*}$ & $21.26$ & $18.98^{*}$ \\
+\quad capacity-limited & $8.43$  & $8.19$      & $1.02$  & $1.01$ \\
+\quad storage-limited  & $12.27$ & $11.21$     & $20.24$ & $17.97$ \\
+\bottomrule
+\end{tabular}
+\end{table}

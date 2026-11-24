@@ -1,0 +1,704 @@
+\documentclass[aspectratio=169,11pt,handout]{beamer}
+
+\usetheme{Madrid}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\setbeamertemplate{caption}[numbered]
+
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[dvipsnames]{xcolor}
+
+\setbeamercolor{alerted text}{fg=Bittersweet}
+
+% ---------------------------------------------------------------------------
+% Numeric citations [n], resolved against references.bib; full list on the
+% References slide at the end (bibtex, citation order).
+% ---------------------------------------------------------------------------
+\setbeamertemplate{bibliography item}[text]
+\setbeamerfont{bibliography item}{size=\scriptsize}
+\setbeamerfont{bibliography entry author}{size=\scriptsize}
+\setbeamerfont{bibliography entry title}{size=\scriptsize}
+\setbeamerfont{bibliography entry location}{size=\scriptsize}
+\setbeamerfont{bibliography entry note}{size=\scriptsize}
+
+% Gray annotation for equations
+\newcommand{\ann}[1]{\text{\scriptsize\color{gray}#1}}
+
+% ---------------------------------------------------------------------------
+% Placeholder box for figures to be added later
+% Usage: \placeholder{width}{height}{description}
+% ---------------------------------------------------------------------------
+\newcommand{\placeholder}[3]{%
+  \begin{center}
+  \fbox{\parbox[c][#2][c]{\dimexpr#1-2\fboxsep-2\fboxrule\relax}{\centering\color{gray}\small [#3]}}%
+  \end{center}}
+
+\title[Dynamic Unserved Energy Costs]{Multi-Period Optimal Load Shedding\\with Dynamic Unserved Energy Costs}
+\author[Gulian \& Lavaei]{Charles Gulian \and Javad Lavaei}
+\institute[UC Berkeley]{Department of Industrial Engineering and Operations Research\\University of California, Berkeley}
+\date{}
+
+\begin{document}
+
+% ===========================================================================
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% ===========================================================================
+\begin{frame}{Goals for Today}
+  \begin{enumerate}
+    \item Feedback on the presentation
+    \begin{itemize}
+        \item What to keep for DSI conference? (20 min.)
+    \end{itemize}
+    \item Feedback on research question
+    \item Ideas for future directions
+  \end{enumerate}
+\end{frame}
+
+% ===========================================================================
+\section{Motivation}
+
+\begin{frame}{Emergency Load Shedding: A Last Resort}
+    \large
+    \begin{columns}[t]
+        \begin{column}{0.5\textwidth}
+        \begin{itemize}[<+->]
+            \item Load shedding prevents grid collapse during large contingencies~\cite{caiso2021heatwave}
+              \begin{itemize}[<.->]
+                \item E.g., generator or transmission failures due to extreme weather
+              \end{itemize}
+            \item Grid operators must curtail load in parts of the grid to prevent cascading outages~\cite{caiso2023rotating,pnm_protect_grid}... but where? how?
+        \end{itemize}
+        \begin{figure}
+            \centering
+            \includegraphics[width=0.9\linewidth]{figures/cal-headline.png}
+        \end{figure}
+        \end{column}
+        \begin{column}{0.5\textwidth}
+        \vspace{-1.5em}
+        \begin{figure}
+            \centering
+            \includegraphics[width=0.9\linewidth]{figures/texas-headline.png}
+        \end{figure}
+        \vspace{-0.5em}
+        \begin{figure}
+            \centering
+            \includegraphics[width=0.9\linewidth]{figures/elliott-23dec22.jpg}
+            \caption{Winter Storm Elliott (2022)}
+        \end{figure}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+
+\begin{frame}{Emergency Load Shedding: Economic Perspective}
+    \begin{figure}
+        \centering
+        \includegraphics[width=\linewidth]{figures/supply-demand-pair.pdf}
+    \end{figure}
+    \vspace{-0.5em}
+    \begin{itemize}[<+->]
+        \item Economic perspective: these events arise from \alert{inelastic demand} or \alert{price ceilings}~\cite{oren2003ensuring}
+      \begin{itemize}[<.->]
+        \item Market forces cannot balance supply and demand in real time
+      \end{itemize}
+    \end{itemize}
+\end{frame}
+
+% ===========================================================================
+\section{Optimal Load Shedding}
+
+\begin{frame}{Multi-Period Optimal Load Shedding}
+  \small
+  \begin{columns}[T]
+    \begin{column}{0.64\textwidth}
+      \vspace{-1.5em}
+      \begin{alignat*}{2}
+        \min \quad & \sum_{t=1}^{T} v_t^\top u_t
+          && \quad\ann{unserved energy cost} \\
+        \text{s.t.} \quad
+        & \alt<2->{G p_t + \alert{S(p_t^- - p_t^+)} - K f_t}{G p_t - K f_t} = L(d_t - u_t)
+          && \quad\ann{nodal power balance} \\
+        & 0 \le p_t \le \bar p_t
+          && \quad\ann{generation limits} \\
+        -&\bar f_t \le f_t \le \bar f_t
+          && \quad\ann{line flow limits} \\
+        & f_t = b \odot K^\top \theta_t
+          && \quad\ann{DC power flow} \\
+        & u_t = d_t \odot z_t, \quad z_t \in [0,1]^{n_l}
+          && \quad\ann{unserved energy} \\[2pt]
+        & \visible<2->{\alert{0 \le p_t^+,\, p_t^- \le \bar p^s_t}}
+          && \quad\visible<2->{\ann{storage (dis)charge limits}} \\
+        & \visible<2->{\alert{0 \le e_t \le \bar e^s_t}}
+          && \quad\visible<2->{\ann{state-of-charge limits}} \\
+        & \visible<2->{\alert{e_{t+1} = e_t - p_t^- + \eta \odot p_t^+}}
+          && \quad\visible<2->{\ann{state-of-charge dynamics}} \\
+        & \visible<2->{\alert{e_1 = e_{T+1}}}
+          && \quad\visible<2->{\ann{cyclic state of charge}}
+      \end{alignat*}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{itemize}
+        %\item DC power flow approx.
+        \item $p_t$, $f_t$, $\theta_t$: generation, line flows, voltage angles
+        \item $u_t$: unserved energy
+        \item $z_t$: load shed fraction
+        \item $v_t$: \alert{value of lost load}
+          \begin{itemize}
+            \item Marginal cost of unserved energy
+            \item Willingness-to-pay to avoid an outage
+          \end{itemize}
+        \item<2-> $p_t^-$, $p_t^+$ discharge/charge, $e_t$ state of charge (\alert{storage})
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===========================================================================
+\begin{frame}{Value of Lost Load}
+  \begin{itemize}[<+->]
+    \item Controversial quantity in energy economics literature...~\cite{gorman2022quest}
+    \item Often treated as a static value in planning studies~\cite{schellenberg2016integrating}
+    \item Estimates of VoLL can vary by orders of magnitude!~\cite{larsen2026ice}
+  \end{itemize}
+  \begin{uncoverenv}<+->
+    \vspace{0.3em}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.7\linewidth]{figures/voll-figure-gorman.pdf}
+        \vspace{-1.2em}
+        \caption{Figure 3 from Gorman~\cite{gorman2022quest}: ``Range of VoLL estimates from the literature..."}
+        \label{fig:placeholder}
+    \end{figure}
+  \end{uncoverenv}
+\end{frame}
+
+% ===========================================================================
+\begin{frame}{Special Cases of VoLL}
+  \begin{enumerate}[<+->]
+    \item \textbf{Uniform:} $v_t = \mathbf{1}$
+      \begin{itemize}[<.->]
+        \item Minimize total unserved energy
+      \end{itemize}
+    \item \textbf{Static:} $v_t = v$
+      \begin{itemize}[<.->]
+        \item Costs may depend on end-use, consumer type, location, etc.
+        \item Priority load shedding: shed low value loads first~\cite{ramesh2022priority,choi2024naps}
+      \end{itemize}
+    \item \textbf{Time-varying:} $v_t$ time series
+      \begin{itemize}[<.->]
+        \item Costs may also depend on time of day, season, etc.~\cite{kody2022sharing,rodriguez2026consumer}
+      \end{itemize}
+  \end{enumerate}
+  \vfill
+  \begin{block}<+->{Exogenous VoLL}
+    In all cases, \textbf{VoLL is a parameter} -- it does not depend on previous load shedding decisions.
+  \end{block}
+\end{frame}
+
+% ===========================================================================
+\begin{frame}{Dynamic Unserved Energy Costs}
+  \begin{itemize}[<+->]
+    \item Unserved energy costs are \alert{dynamic} -- depend on the \alert{magnitude, duration, and frequency} of power outages (not exogenous factors!)~\cite{gorman2022quest}
+    \item Several econometric studies quantify these dynamics -- a daunting task
+    \item Most basic question: how do marginal costs change with load shedding exposure? \\
+    \vspace{0.5em}
+    $\rightarrow$ \textit{Evidence points both ways:}
+    \vspace{0.3em}
+      \begin{itemize}[<+->]
+        \item ICE 2.0 Surveys (US): marginal cost \alert{decreases} with duration~\cite{larsen2026ice}
+        \item DIIM Model (Scotland): marginal cost \alert{increases} with duration~\cite{poudineh2017electricity}
+        \item Heatwaves and Extreme Weather: longer outages compromise safety~\cite{wang2021informing,rodriguez2026consumer}
+      \end{itemize}
+  \end{itemize}
+  \vfill
+  \begin{alertblock}<+->{Project Idea}
+    Incorporate models of dynamic unserved energy costs into load shedding optimization.
+  \end{alertblock}
+\end{frame}
+
+% ===========================================================================
+\section{Challenges}
+
+\begin{frame}{Three Challenges in Modern Optimal Load Shedding}
+  \vfill
+  \begin{enumerate}[<+->]
+    \item \textbf{Dynamic Costs:} how do marginal costs change with exposure to load shedding?
+      \vspace{0.5em}
+    \item \textbf{Fairness:} how should unserved energy costs be distributed among consumers?~\cite{sun2022fair,kody2022sharing,sundar2023fairly,fang2024equity}
+      \vspace{0.5em}
+    \item \textbf{Storage:} how should storage shift unserved energy over time to reduce costs?~\cite{stenclik2023beyond}
+  \end{enumerate}
+  \vfill
+  \begin{alertblock}<+->{Research Question}
+    How do dynamic costs interact with fairness and storage dispatch in optimal load shedding?
+  \end{alertblock}
+\end{frame}
+
+% ===========================================================================
+\begin{frame}{Dynamic VoLL}
+  Let VoLL depend on a dynamic \alert{load state} $x_t$:
+  \begin{align*}
+    \min \quad & \sum_{t=1}^{T} v(x_t)^\top u_t \\
+    \text{s.t.} \quad & x_{t+1} = h(x_t, z_t)\\
+    & x_1 = 0 \\
+    & \ll\text{DC-OPF constraints} \gg
+  \end{align*}
+  \vspace{-1em}
+  \begin{itemize}[<+->]
+    \item Abstractly, $x_t$ captures everything that may affect marginal unserved energy costs
+    \item In particular, \emph{previous exposure to load shedding}
+  \end{itemize}
+  \begin{block}<+->{Endogenous VoLL}
+    Here \textbf{VoLL is a state variable} -- it depends on previous load shedding decisions through $x_t$.
+  \end{block}
+\end{frame}
+
+% ===========================================================================
+\begin{frame}{Dynamic VoLL -- \textit{ICE 2.0 Study}}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+    \vspace{0.5em}
+    \begin{itemize}
+        \item Loosely inspired by DIIM:~\cite{poudineh2017electricity}
+    \end{itemize}
+    \vspace{-0.5em}
+      \begin{align*}
+        v(x_t) &= v\mathbf{1} + \beta x_t \\
+        x_{t+1} &= (1-\gamma)\, x_t + z_t \\
+        x_1 &= 0
+      \end{align*}
+      \vspace{-1.5em}
+      \begin{itemize}[<+->]
+      \item $v$ is baseline VoLL, $\beta$ is VoLL sensitivity, and $\gamma$ is discount rate
+      \item Fit to ICE 2.0 residential VoLL data:~\cite[Table~3]{larsen2026ice}
+      \begin{itemize}[<.->]
+        \item $v = 22$ \$/kWh
+        \item $\beta = -12$ \$/kWh
+        \item $\gamma = 0.6$
+      \end{itemize}
+      \item Comparison model: $\beta = +12$ \$/kWh
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+    \vspace{-2em}
+      \begin{figure}
+          \centering
+          \includegraphics[width=\linewidth]{figures/VOLL_model_fitting.pdf}
+          \caption{Comparison of ICE 2.0 study data with dynamic VoLL model used in our experiments.}
+      \end{figure}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===========================================================================
+\section{Case Study}
+
+% ===========================================================================
+\begin{frame}[plain]
+  \vfill
+  \centering
+  {\usebeamercolor[fg]{structure}\Huge\bfseries Case Study\par}
+  \vspace{0.8em}
+  {\usebeamerfont{subtitle}\Large Dynamic VoLL on a modified IEEE RTS-GMLC\par}
+  \vspace{1.5em}
+  {\color{gray}\normalsize Test systems \;\textbullet\; Baseline reliability \;\textbullet\; Experiments \;\textbullet\; Findings\par}
+  \vfill
+\end{frame}
+
+\begin{frame}{Test Systems}
+  \begin{columns}[T]
+    \begin{column}{0.4\textwidth}
+      \begin{itemize}[<+->]
+        \item Modified IEEE RTS-GMLC \\(73 buses) with additional load, renewables, and storage~\cite{barrows2019ieee}
+        \item \textbf{RTS-OLS}: demand $+20\%$
+        \item \textbf{RTS-OLS-HR}: demand $+20\%$, \\
+        \vspace{0.5em}
+        also:
+          \begin{itemize}[<.->]
+            \item $+1500$ MW solar
+            \item $+500$ MW wind
+            \item $+500$ MW 4-hour storage
+            \item $-997$ MW coal
+          \end{itemize}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \vspace{-1em}
+      \begin{figure}
+          \centering
+          \includegraphics[width=\linewidth]{figures/system_comparison.pdf}
+          \caption{Comparison of test systems.}
+      \end{figure}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===========================================================================
+\begin{frame}{Baseline Reliability Comparison}
+
+  \begin{columns}[T]
+    \begin{column}{0.45\textwidth}
+      \begin{itemize}[<+->]
+      \vspace{1em}
+        \item Simulated 100 replicate years:
+          \begin{itemize}[<.->]
+            \item Same load / renewable profiles
+            \item Different forced outage realizations
+          \end{itemize}
+      \end{itemize}
+      \vspace{-0.5em}
+      \begin{figure}
+          \centering
+          \hspace*{-1em}\includegraphics[width=1.2\linewidth]{figures/scenario_generation_visual.pdf}
+      \end{figure}
+    \end{column}
+    \begin{column}{0.54\textwidth}
+        \vspace{1em}
+        \begin{itemize}[<+->]
+          \item Two categories of load shedding events:
+          \begin{itemize}[<.->]
+              \item \textit{Capacity-limited}: storage constraints inactive
+              \item \textit{Storage-limited}: storage constraints active
+          \end{itemize}
+      \end{itemize}
+      \begin{uncoverenv}<+->
+      \begin{table}
+      \centering\small
+      \caption{Baseline reliability results over 100 years.}
+      \begin{tabular}{lcc}
+        \toprule
+        & RTS-OLS & RTS-OLS-HR \\
+        \midrule
+        LOLE (days/yr)  & $1.98 \pm 0.18$ & $1.27 \pm 0.15$ \\
+        LOLH (hrs/yr)   & $5.10 \pm 0.57$ & $6.62 \pm 0.84$ \\
+        EUE (MWh/yr)    & $949 \pm 143$   & $999 \pm 180$ \\
+        \midrule
+        Events          & 198 & 127 \\
+        \quad Capacity-limited & 153 (1.9 h) & 41 (1.4 h) \\
+        \quad Storage-limited  & 45 (4.9 h)  & 86 (7.0 h) \\
+        \bottomrule
+      \end{tabular}
+      \end{table}
+      \end{uncoverenv}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===========================================================================
+\begin{frame}{Experiment Details}
+    \begin{columns}[T]
+    \begin{column}{0.44\textwidth}
+    \begin{itemize}[<+->]
+      \item We simulated optimal load shedding with dynamic VoLL for all events, across four cases:\\
+      \vspace{0.5em}
+      (\textit{RTS-OLS, RTS-OLS-HR}) \\ \qquad $\times$ ($\beta > 0$, $\beta < 0$)
+      \vspace{0.5em}
+      \item Nonconvex QP, solved with Gurobi spatial branch-and-bound~\cite{gurobi}
+      \item Compared solutions in terms of cost, shape (depth and duration), fairness, load shedding and storage dispatch
+    \end{itemize}
+    \end{column}
+    \begin{column}{0.53\textwidth}
+    \vspace{-1em}
+    \begin{figure}
+        \centering
+        \includegraphics[width=\linewidth]{figures/dispatch_plot_example.pdf}
+        \label{fig:dispatch-example}
+    \end{figure}
+    \end{column}
+    \end{columns}
+\end{frame}
+
+% ===========================================================================
+\section{Findings}
+
+\begin{frame}{Key Takeaway \#1: $\beta > 0$ vs. $\beta < 0$ affects fairness in load shedding}
+\vspace{-0.5em}
+\begin{figure}
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures/load_shed_1x4.pdf}
+    \vspace{-1.2em}
+    \caption{Load shed schedules for July 29, 2020 (seed 25).}
+    \label{fig:example-load-shedding}
+\end{figure}
+\end{frame}
+
+\begin{frame}{Key Takeaway \#1: $\beta > 0$ vs. $\beta < 0$ affects fairness in load shedding}
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{figures/cumulative_shed_all_days_2x2.pdf}
+    \vspace{-2em}
+    \caption{Distribution of cumulative load shedding (average over storage-limited events).}
+    \label{fig:example-load-shedding}
+\end{figure}
+\end{frame}
+
+% ===========================================================================
+\begin{frame}{Key Takeaway \#2: $\beta > 0$ vs. $\beta < 0$ shapes outages via storage}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.95\linewidth]{figures/example_events_grid.pdf}
+        \vspace{-1em}
+        \caption{Unserved energy timing for $\beta > 0$ and $\beta < 0$ (RTS-OLS-HR).}
+        \label{fig:example-unserved-energy-days}
+    \end{figure}
+\end{frame}
+
+% ===========================================================================
+\begin{frame}{Key Takeaway \#3: $\beta < 0$ creates extra load shed (perverse outcome)}
+    \begin{figure}
+        \centering
+        \includegraphics[width=\linewidth]{figures/dispatch_extra_shed_example.pdf}
+        \vspace{-2em}
+        \caption{Example of extra (unnecessary) load shed with $\beta < 0$.}
+        \label{fig:extra-load-shed}
+    \end{figure}
+\end{frame}
+
+% ===========================================================================
+\begin{frame}{Enforcing Fairness}
+\begin{columns}[t]
+  \begin{column}{0.5\textwidth}
+    \begin{itemize}[<+->]
+      \item We added a \alert{\textbf{fairness constraint}}: no load sheds more than twice the average
+        \[
+          \sum_{t} z_{lt} \le \frac{2}{n_l} \sum_{l'} \sum_{t} z_{l't} \quad \forall\, l
+        \]
+      \item At least half of all loads must be shed during an event
+    \end{itemize}
+  \end{column}
+  \begin{column}{0.5\textwidth}
+    \begin{uncoverenv}<+->
+    \vspace{-0.5em}
+      \begin{figure}
+          \centering
+          \includegraphics[width=0.9\linewidth]{figures/fairness_examples.pdf}
+          \caption{Fair load shedding distributions.}
+          \label{fig:fairness-examples}
+      \end{figure}
+    \end{uncoverenv}
+  \end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Enforcing Fairness}
+\vspace{-0.5em}
+\begin{figure}
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures/load_shed_1x4_fair.pdf}
+    \vspace{-1.2em}
+    \caption{Load shed schedules for July 29, 2020 (seed 25) after enforcing fairness.}
+    \label{fig:example-load-shedding-fair}
+\end{figure}
+\end{frame}
+
+\begin{frame}{Enforcing Fairness}
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{figures/cumulative_shed_storage_limited_fair_2x2.pdf}
+    \vspace{-2em}
+    \caption{Distribution of cumulative load shedding after enforcing fairness.}
+    \label{fig:cumulative-shed-fair}
+\end{figure}
+\end{frame}
+
+% ===========================================================================
+\begin{frame}{Key Takeaway \#4: $\beta > 0$ is aligned with fair outage rotation}
+\begin{columns}[t]
+    \begin{column}{0.45\textwidth}
+    \begin{itemize}[<+->]
+      \item With $\beta > 0$ the optimal schedule already rotates outages: no bus is shed for more than one hour
+      \item Adding the fairness constraint changes \alert{which} buses are shed
+      \item Unserved energy costs change $<1\%$ with and without fairness constraint for $\beta > 0$
+      \item In other words, \textit{fairness costs nothing} in this setting...
+    \end{itemize}
+  \end{column}
+  \begin{column}{0.55\textwidth}
+  \vspace{-1.5em}
+    \begin{figure}
+      \centering
+      \includegraphics[width=\linewidth]{figures/load_shed_fair_vs_nofair_HR.pdf}
+      \label{fig:fair-vs-nofair}
+    \end{figure}
+  \end{column}
+\end{columns}
+\end{frame}
+
+% % ===========================================================================
+% \begin{frame}{Cost of Fairness}
+%   \centering\small
+%   \begin{tabular}{lcccc}
+%     \toprule
+%     (M\$/yr) & \multicolumn{2}{c}{RTS-OLS} & \multicolumn{2}{c}{RTS-OLS-HR} \\
+%     \cmidrule(lr){2-3} \cmidrule(lr){4-5}
+%     & $\beta > 0$ & $\beta < 0$ & $\beta > 0$ & $\beta < 0$ \\
+%     \midrule
+%     Without fairness & 20.70 & 12.55 & 21.26 & 8.50 \\
+%     With fairness    & 20.70 & 19.40$^*$ & 21.26 & 18.98$^*$ \\
+%     \bottomrule
+%   \end{tabular}
+
+%   \vspace{0.3em}
+%   {\scriptsize $^*$Incumbent solutions (upper bounds)}
+
+%   \vspace{1em}
+%   \begin{columns}[T]
+%     \begin{column}{0.45\textwidth}
+%       \begin{block}{$\beta > 0$}
+%         Cost minimization is \alert{aligned} with fairness: no cost of fairness
+%       \end{block}
+%     \end{column}
+%     \begin{column}{0.45\textwidth}
+%       \begin{alertblock}{$\beta < 0$}
+%         Cost minimization is \alert{misaligned} with fairness: costs rise $\approx$ 55--125\%
+%       \end{alertblock}
+%     \end{column}
+%   \end{columns}
+% \end{frame}
+
+% % ===========================================================================
+% \begin{frame}{Intuition}
+%   Copper plate, identical loads, exact shedding of shortfall $s_t$. With $a = 1-\gamma$:
+%   \[
+%     J = v \sum_t s_t \;+\; \beta d \sum_{\tau < t} a^{\,t-1-\tau}\, \underbrace{\textstyle\sum_l z_{lt} z_{l\tau}}_{\text{overlap between periods}}
+%   \]
+%   \begin{columns}[T]
+%     \begin{column}{0.47\textwidth}
+%       \textbf{$\beta > 0$: minimize overlap}
+%       \begin{itemize}
+%         \item Rotate outages among loads as much as possible
+%         \item Short, deep, disjoint outages
+%       \end{itemize}
+%     \end{column}
+%     \begin{column}{0.47\textwidth}
+%       \textbf{$\beta < 0$: maximize overlap}
+%       \begin{itemize}
+%         \item Shed the same loads for the entire event
+%         \item Long, concentrated outages
+%       \end{itemize}
+%     \end{column}
+%   \end{columns}
+%   \vfill
+%   \placeholder{0.7\textwidth}{2cm}{Schematic: rotating vs.\ nested load shedding schedules}
+% \end{frame}
+
+% % ===========================================================================
+% \begin{frame}{A Perverse Incentive}
+%   If $\beta < 0$, it may be optimal to shed customers \alert{in advance}.
+%   \vspace{0.5em}
+%   \begin{itemize}
+%     \item Toy example: one load, $v(x) = 22 - 12x$, $x_{t+1} = 0.4x_t + z_t$
+%     \item Shortfall $s = (1, 0, 1)$: no shortage in period 2
+%   \end{itemize}
+%   \vspace{0.5em}
+%   \centering
+%   \begin{tabular}{lcc}
+%     \toprule
+%     Schedule $z$ & Shed in period 2? & Cost \\
+%     \midrule
+%     $(1, 0, 1)$ & No  & 39.2 \\
+%     $(1, 1, 1)$ & Yes & \alert{37.2} \\
+%     \bottomrule
+%   \end{tabular}
+%   \vspace{0.5em}
+%   \begin{itemize}
+%     \item Shedding more lowers future VoLL enough to pay for itself
+%   \end{itemize}
+% \end{frame}
+
+% ===========================================================================
+\section{Next Steps}
+
+\begin{frame}{Where to go next?}
+
+  \textbf{Direction \#1: Theoretical ~~} Rigorously show \emph{when} these situations arise, to give structured guidance for
+  incorporating dynamic unserved energy costs into optimal load shedding.\\
+  \vspace{1.5em}
+  \pause
+  \textbf{Direction \#2: Empirical ~~} Develop a more realistic/defensible model of dynamic VoLL starting from economic principles, supply chain models, or from a real dataset.\\
+  \vspace{1.5em}
+  \pause
+  \textbf{Direction \#3: Storage + Wildfires ~~} Simplify the story -- focus on interactions between storage, fairness, and \textit{load segment prioritization} in load shedding... Also wildfire PSPS?\\
+  \vspace{1.5em}
+  \pause
+  \textbf{Others...?}
+
+  % \vspace{0.5em}
+  % \begin{itemize}
+  %   \item \textbf{Structural results:} general $v$, $h$ monotone
+  %     \begin{itemize}
+  %       \item $v$ increasing $\Rightarrow$ exposure-free (rotating) schedules optimal; fairness is free
+  %       \item $v$ decreasing $\Rightarrow$ nested schedules optimal; fairness is costly
+  %     \end{itemize}
+  %   \item \textbf{Open cases:} ramping shortfall profiles; too few loads to rotate
+  %   \item \textbf{Beyond copper plate:} network and storage constraints
+  %   \item \textbf{Uncertainty:} events of unknown duration
+  %   \item \textbf{Computation:} convex relaxations (SDP, RLT) and certified bounds
+  % \end{itemize}
+\end{frame}
+
+% ===========================================================================
+\begin{frame}[allowframebreaks]{References}
+  \bibliographystyle{ieeetr}
+  \bibliography{references}
+\end{frame}
+
+% ===========================================================================
+\begin{frame}
+  \centering
+  \Large Thank you!
+\end{frame}
+
+% ===========================================================================
+\appendix
+\section{Appendix}
+
+\begin{frame}{Appendix: Unserved Energy Cost Summary}
+  \centering
+  \begin{table}
+    \centering
+    \caption{Annualized unserved energy cost (M\$/yr) over 100 simulated years, evaluated under each model's own VoLL.}
+    \begin{tabular}{lcccc}
+      \toprule
+      & \multicolumn{2}{c}{RTS-OLS} & \multicolumn{2}{c}{RTS-OLS-HR} \\
+      \cmidrule(lr){2-3} \cmidrule(lr){4-5}
+      Fairness & $\beta > 0$ & $\beta < 0$ & $\beta > 0$ & $\beta < 0$ \\
+      \midrule
+      off & 20.70 & 12.55$^*$ & 21.26 & 8.50$^*$ \\
+      on  & 20.70 & 19.40$^*$ & 21.26 & 18.98$^*$ \\
+      \midrule
+      Cost of fairness & $+0.0\%$ & $+55\%$ & $+0.0\%$ & $+123\%$ \\
+      \bottomrule
+    \end{tabular}
+  \end{table}
+  \vspace{-0.5em}
+  \begin{itemize}\scriptsize
+    \item Totals are over the events feasible under the fairness constraint (196 of 198 in RTS-OLS, 122 of 127 in RTS-OLS-HR), so all columns cover the same days.
+    \item $^*$Includes time-limited incumbents (1800\,s): 42 and 126 of 198 events in RTS-OLS, 19 and 97 of 127 in RTS-OLS-HR; median MIP gap 1.7--9.3\%. These are upper bounds on the optimal cost.
+    \item $\beta > 0$ solutions are all proven optimal. Each day's total unserved energy is capped at the static optimum, so unserved energy is identical across rows; only its timing and allocation differ.
+  \end{itemize}
+\end{frame}
+
+% ===========================================================================
+\begin{frame}{Appendix: Outage Timing with Fairness Enforced}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.72\linewidth]{figures/example_events_grid_fair.pdf}
+        \vspace{-0.8em}
+        \caption{Same six events as Key Takeaway \#2, with the fairness constraint enforced (RTS-OLS-HR).}
+        \label{fig:example-unserved-energy-days-fair}
+    \end{figure}
+    \vspace{-0.5em}
+    \begin{itemize}\scriptsize
+        \item Fairness forces at least 26 of 51 buses into every event, so $\beta > 0$ can no longer concentrate shedding into 1--2 hours; both $\beta$ now spread over 6--8\,h.
+        \item Total unserved energy is identical for both $\beta$ on every day; nothing is shed outside the critical window.
+        \item $\beta > 0$ solutions are proven optimal; $\beta < 0$ solutions are 1800\,s incumbents (MIP gap 5--15\%).
+    \end{itemize}
+\end{frame}
+
+\end{document}
