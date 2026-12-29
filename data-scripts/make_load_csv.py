@@ -23,7 +23,7 @@ config_dir = curr_dir / "system-config"
 # shed. Calibrated on native RTS-GMLC load over 20 replicates: 1.20 gives
 # LOLE 1.50 d/yr for RTS-ORB and 0.85 for RTS-ORB-HR (the latter also retires
 # 123_STEAM_2). Requires the voltage-angle bound removed from node.py.
-PEAK_SCALING = {"RTS-GMLC": 1.0, "RTS-ORB": 1.20, "RTS-ORB-HR": 1.20}
+PEAK_SCALING = {"RTS-GMLC": 1.0, "RTS-ORB": 1.20, "RTS-ORB-HR": 1.20, "RTS-SFL-NSRDB": 1.30}   # RTS-SFL: see eia_load.py --write-load-csv
 
 LOAD_TYPE = "baseline"
 

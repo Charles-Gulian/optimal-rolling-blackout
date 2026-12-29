@@ -1,0 +1,197 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\UE}{\operatorname{UE}}
+\newcommand{\bd}{\mathbf{d}}
+\newcommand{\bdh}{\hat{\mathbf{d}}}
+\newcommand{\bw}{\mathbf{w}}
+\newcommand{\bx}{\mathbf{x}}
+\newcommand{\vm}{\mathbf{m}}
+\newcommand{\bb}{\mathbf{b}}
+\newcommand{\bW}{\mathbf{W}}
+\newcommand{\bg}{\mathbf{g}}
+\newcommand{\bpi}{\boldsymbol{\pi}}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\newtheorem{remark}{Remark}
+\title{Population optimizers of the simulation-focused losses\\ and the bias of simulated unserved energy}
+\author{Notes for the SFL write-up}
+\date{6 December 2026}
+\begin{document}
+\maketitle
+
+\section{Setting}
+
+Weather $\bw$, daily demand $\bd \in \mathbb{R}^T$, forecast $\bdh = \bg(\bw)$. Unserved energy $\UE(\bd)$ is the optimal value of the load-shedding LP with $\bd$ in the right-hand side, hence convex and piecewise linear in $\bd$, with (sub)gradient $\bpi(\bd) = \nabla \UE(\bd)$, the vector of balance-constraint duals. On the RTS-GMLC system the duals are 0/1 (load-share weighted in the code). Three losses:
+\begin{align}
+\mathcal{L}_D(\bg) &= \E\big[\|\bd - \bg(\bw)\|^2\big] \quad \text{(direct load regression, MSE)} \\
+\mathcal{L}_U(\bg) &= \E\big[(\UE(\bd) - \UE(\bg(\bw)))^2\big] \quad \text{(Approach 1, unserved-energy MSE)} \\
+\mathcal{L}_R(\bg) &= \E\big[(\bd - \bg(\bw))^\top \bW (\bd - \bg(\bw))\big], \quad \bW = I + \lambda\,\bpi(\bd)\bpi(\bd)^\top \quad \text{(Approach 2, dual-weighted MSE)}
+\end{align}
+$\mathcal{L}_R$ is the first-order surrogate of $\mathcal{L}_U$ expanded at the truth, since $\UE(\bdh) - \UE(\bd) \approx \bpi(\bd)^\top(\bdh - \bd)$. All optimizers below are over measurable $\bg$ and are characterized pointwise in $\bw$.
+
+\section{Direct load regression}
+
+\begin{proposition}
+$\bg_D^*(\bw) = \E[\bd \mid \bw]$, and $\UE(\bg_D^*(\bw)) \le \E[\UE(\bd) \mid \bw]$.
+\end{proposition}
+\begin{proof}
+The first statement is the standard $L^2$ projection. The second is Jensen's inequality, since $\UE$ is convex.
+\end{proof}
+The MSE forecaster under-simulates expected unserved energy whenever the conditional distribution of $\bd$ straddles the shedding threshold. On the 2023--2025 test block this gap was $-17\%$.
+
+\section{Unserved-energy MSE}
+
+\begin{proposition}
+Every minimizer of $\mathcal{L}_U$ satisfies $\UE(\bg^*(\bw)) = \E[\UE(\bd) \mid \bw]$ for almost every $\bw$.
+\end{proposition}
+\begin{proof}
+$\mathcal{L}_U$ depends on $\bg(\bw)$ only through the scalar $u = \UE(\bg(\bw))$, and pointwise in $\bw$ the loss $\E[(\UE(\bd) - u)^2 \mid \bw]$ is minimized by $u = \E[\UE(\bd) \mid \bw]$, which is attainable because $\UE$ maps onto $[0, \infty)$.
+\end{proof}
+The optimizer is a set: $\UE$ is many-to-one, and on days with $\E[\UE \mid \bw] = 0$ any non-shedding forecast is optimal with zero gradient. In practice the loss is trained as $\mathcal{L}_D + \lambda\mathcal{L}_U$; as $\lambda \to \infty$ its optimizer is the projection of $\E[\bd \mid \bw]$ onto the UE-matching set. The target $\E[\UE \mid \bw]$ does not depend on $\lambda$; $\lambda$ trades load accuracy against enforcement. Non-shedding realizations stay in the loss: a realization with $\UE(\bd) = 0$ contributes $\UE(\bdh)^2$ and penalizes a forecast that sheds. This is what keeps the calibration right day by day, and it is the property the dual-weighted loss lacks.
+
+\section{Dual-weighted MSE}
+
+\subsection{Derivation of the optimizer}
+
+\textbf{Step 1: reduce to a pointwise problem.} By the tower property, $\mathcal{L}_R(\bg) = \E_{\bw}[\ell(\bg(\bw), \bw)]$ with
+\[
+\ell(\bx, \bw) = \E\big[(\bd - \bx)^\top \bW (\bd - \bx) \mid \bw\big].
+\]
+Since $\bg(\bw)$ can be chosen freely for each $\bw$, minimizing $\mathcal{L}_R$ over $\bg$ is the same as minimizing $\ell(\cdot, \bw)$ over $\bx \in \mathbb{R}^T$ for each $\bw$.
+
+\textbf{Step 2: expand.} Fix $\bw$. Given $\bw$, $\bx$ is constant while $\bd$ and $\bW = I + \lambda\bpi(\bd)\bpi(\bd)^\top$ are random and dependent. Using $\bW = \bW^\top$,
+\begin{align*}
+(\bd - \bx)^\top \bW (\bd - \bx) &= \bd^\top \bW \bd - 2\,\bx^\top \bW \bd + \bx^\top \bW \bx, \\
+\ell(\bx, \bw) &= \E[\bd^\top \bW \bd \mid \bw] - 2\,\bx^\top \E[\bW\bd \mid \bw] + \bx^\top \E[\bW \mid \bw]\,\bx.
+\end{align*}
+The cross term is $\E[\bW\bd \mid \bw]$, not $\E[\bW \mid \bw]\,\E[\bd \mid \bw]$, because $\bW$ depends on $\bd$ through $\bpi$.
+
+\textbf{Step 3: minimize.} Define
+\[
+A := \E[\bpi\bpi^\top \mid \bw], \qquad \bb := \E[\bpi\bpi^\top \bd \mid \bw], \qquad \vm := \E[\bd \mid \bw],
+\]
+so that $\E[\bW \mid \bw] = I + \lambda A$ and $\E[\bW\bd \mid \bw] = \vm + \lambda\bb$. Since $A \succeq 0$, $I + \lambda A$ is positive definite, $\ell(\cdot, \bw)$ is strictly convex, and the unique minimizer solves $\nabla_{\bx}\ell = -2(\vm + \lambda\bb) + 2(I + \lambda A)\bx = 0$:
+\begin{equation}
+\boxed{\;\bg^*_\lambda(\bw) = \E[\bW \mid \bw]^{-1}\,\E[\bW\bd \mid \bw] = (I + \lambda A)^{-1}(\vm + \lambda\bb)\;}
+\label{eq:gstar}
+\end{equation}
+
+\textbf{Step 4: rewrite as a correction to the conditional mean.} Since $(I + \lambda A)\vm = \vm + \lambda A\vm$,
+\begin{equation}
+\bg^*_\lambda(\bw) = \vm + \lambda\,(I + \lambda A)^{-1}(\bb - A\vm)
+= \E[\bd \mid \bw] + \lambda\,(I + \lambda A)^{-1}\,\E\big[\bpi\bpi^\top(\bd - \E[\bd \mid \bw]) \mid \bw\big].
+\label{eq:correction}
+\end{equation}
+
+\begin{remark}[The weight must be random]
+If $\bpi$ were a function of $\bw$ alone, $\bW$ would be constant given $\bw$, $\E[\bW\bd \mid \bw] = \bW\vm$, and \eqref{eq:gstar} gives $\bg^*_\lambda = \bW^{-1}\bW\vm = \vm$ for every $\lambda$. The tilt in \eqref{eq:correction} exists only because the shedding pattern is correlated with the demand.
+\end{remark}
+
+\subsection{One shedding pattern}
+
+Suppose that given $\bw$ the day sheds with a single pattern $\bpi_0$ with probability $p = p(\bw)$ and otherwise $\bpi = 0$. Write $s = \|\bpi_0\|^2$ and $m_s := \E[\bpi_0^\top \bd \mid \bw, \text{shed}]$. Then
+\[
+A = p\,\bpi_0\bpi_0^\top, \qquad \bb = \E[\bpi_0\bpi_0^\top\bd\,\mathbf{1}_{\text{shed}} \mid \bw] = p\,\bpi_0\,m_s .
+\]
+Decompose $\bx = \bg^*_\lambda(\bw)$ along $\bpi_0$ and orthogonal to it. Orthogonal to $\bpi_0$, $\bpi_0\bpi_0^\top$ annihilates the component, so $\bx_\perp = \vm_\perp$. Along $\bpi_0$, multiplying \eqref{eq:gstar} by $\bpi_0^\top$,
+\[
+(1 + \lambda p s)\,\bpi_0^\top\bx = \bpi_0^\top\vm + \lambda p s\, m_s
+\quad\Longrightarrow\quad
+\bpi_0^\top\bg^*_\lambda(\bw) = \frac{\bpi_0^\top\vm + \lambda p s\, m_s}{1 + \lambda p s}.
+\]
+\begin{proposition}[One-pattern optimizer]
+\begin{equation}
+\bg^*_\lambda(\bw) = \E[\bd \mid \bw] + \bpi_0\,\frac{\lambda p}{1 + \lambda p s}\Big(\E[\bpi_0^\top\bd \mid \bw, \mathrm{shed}] - \bpi_0^\top\E[\bd \mid \bw]\Big).
+\label{eq:onepattern}
+\end{equation}
+Hours that never shed and days with $p = 0$ keep the conditional mean exactly. Along $\bpi_0$ the forecast is a convex combination of the conditional mean and the shedding-conditional mean with weight $\lambda p s/(1 + \lambda p s)$ on the latter.
+\end{proposition}
+
+\textbf{Single hour.} With $T = 1$, $\pi_0 = 1$, $s = 1$:
+\begin{equation}
+g^*_\lambda(\bw) = \frac{\E[d \mid \bw] + \lambda p\,\E[d \mid \bw, \text{shed}]}{1 + \lambda p}.
+\label{eq:scalar}
+\end{equation}
+Equivalently, for $\pi \in \{0, 1\}$ the loss is $\E[(1 + \lambda\pi)(d - x)^2]$, a weighted least-squares problem whose minimizer is the weighted mean $\E[(1 + \lambda\pi)d]/\E[1 + \lambda\pi]$.
+
+\subsection{The limit $\lambda \to \infty$}
+
+\begin{proposition}
+$\displaystyle\lim_{\lambda\to\infty}\bg^*_\lambda(\bw) = Q\vm + A^{+}\bb$, where $Q$ projects onto the null space of $A$ and $A^{+}$ is the pseudoinverse. This is the Euclidean projection of $\E[\bd \mid \bw]$ onto the affine set $\{\bx : A\bx = \bb\}$.
+\end{proposition}
+\begin{proof}
+Write $A = \sum_i \mu_i \mathbf{v}_i\mathbf{v}_i^\top$. Then $(I + \lambda A)^{-1} = \sum_i (1 + \lambda\mu_i)^{-1}\mathbf{v}_i\mathbf{v}_i^\top$ and
+\[
+\mathbf{v}_i^\top \bg^*_\lambda = \frac{\mathbf{v}_i^\top\vm + \lambda\,\mathbf{v}_i^\top\bb}{1 + \lambda\mu_i}.
+\]
+Every realized $\bpi$ lies in the range of $A$ (if $\mathbf{v}^\top A\mathbf{v} = \E[(\bpi^\top\mathbf{v})^2] = 0$ then $\bpi^\top\mathbf{v} = 0$ a.s.), and $\bb$ is a mixture of realized $\bpi$'s, so $\mathbf{v}_i^\top\bb = 0$ when $\mu_i = 0$. Hence the coordinate tends to $\mathbf{v}_i^\top\vm$ when $\mu_i = 0$ and to $\mathbf{v}_i^\top\bb/\mu_i$ when $\mu_i > 0$. Reassembling gives $Q\vm + A^{+}\bb$; the projection statement follows from $A^{+}A = I - Q$.
+\end{proof}
+The same limit is the optimizer of $W = \alpha I + (1 - \alpha)\bpi\bpi^\top$ as $\alpha \to 0$, and of the pure dual-weighted loss $W = \bpi\bpi^\top$ with the MSE term as tie-break. In the one-pattern case, $p$ cancels:
+\begin{equation}
+\bpi_0^\top\bg^*_\infty(\bw) = \E[\bpi_0^\top\bd \mid \bw, \mathrm{shed}], \qquad g^*_\infty(\bw) = \E[d \mid \bw, \mathrm{shed}] \ \text{(single hour)}.
+\label{eq:limit}
+\end{equation}
+
+\subsection{Pure dual weighting, $\bW = \bpi\bpi^\top$}
+
+Without the identity term the loss is $\E[(\bpi^\top\bd - \bpi^\top\bdh)^2]$ and the first-order condition $A\bx = \bb$ has a singular matrix. The solution is an affine set; only the component of $\bdh$ in the span of the realized duals is determined. Non-shedding realizations have $\bpi = 0$ and contribute nothing to the loss whatever $\bdh$ is, so the loss only knows the shedding-conditional distribution. This is why $p$ cancels in \eqref{eq:limit}.
+
+\section{Implication for expected unserved energy}
+
+Single hour, $\UE(d) = (d - c)^+$, $p = \Pr(d > c \mid \bw)$, $m = \E[d \mid \bw]$, $m_s = \E[d \mid \bw, \text{shed}] > c$.
+
+\textbf{Truth.} $\E[\UE \mid \bw] = p\,(m_s - c)$.
+
+\textbf{Limit.} $\UE(g^*_\infty) = m_s - c = \E[\UE \mid \bw, \text{shed}] = \E[\UE \mid \bw]/p$. Over-prediction by $1/p$; exact only when $p = 1$.
+
+\begin{corollary}[Bracket]
+\[
+\UE\big(\E[d \mid \bw]\big) \;\le\; \E[\UE \mid \bw] \;\le\; \UE\big(\E[d \mid \bw, \mathrm{shed}]\big).
+\]
+MSE under-simulates, the pure dual-weighted loss over-simulates, and $g^*_\lambda$ of \eqref{eq:scalar} moves continuously between them.
+\end{corollary}
+
+\textbf{The calibrating $\lambda$ depends on the day.} Solving $\UE(g^*_\lambda) = \E[\UE \mid \bw]$, i.e. $g^*_\lambda - c = p(m_s - c)$, gives
+\begin{equation}
+\lambda^*(\bw) = \frac{p\,(m_s - c) - (m - c)}{p\,(1 - p)\,(m_s - c)}.
+\label{eq:lamstar}
+\end{equation}
+A single global $\lambda$ cannot be right for every day; it can only make the aggregate EUE come out right.
+
+\textbf{Finite $\lambda$ is self-limiting in $p$.} For $\lambda p \ll 1$, \eqref{eq:scalar} gives $g^*_\lambda \approx m + \lambda p\,(m_s - m)$, a shift proportional to $p$. On low-$p$ days $m$ is well below $c$, the shift is small, the forecast stays below $c$, and simulated UE is zero: a small under-prediction, the same as MSE, not an over-prediction. The forecaster therefore acts like a threshold rule on $p$ at $p \sim 1/(\lambda s)$: below it, MSE behaviour; above it, the forecast is pushed toward $m_s$, crosses $c$, and over-predicts by up to $1/p$. Tuning $\lambda$ on aggregate EUE sets the threshold so that the band of over-prediction balances the under-prediction below it. Predicted error structure: misses on the lowest-$p$ days that happen to shed, false alarms in the band just above threshold.
+
+\textbf{Observed (test block 2023--2025, seed means).}
+\begin{center}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & EUE vs truth & misses & false alarms & bias on hit days (MWh/day) & per-event UE MAE (MWh/day) \\
+\midrule
+MSE & $-17\%$ & 11.0 & 6.7 & $-170$ & 413 \\
+Dual-weighted, $\lambda = 50$ & $+2\%$ & 9.3 & 12.3 & $-26$ & 403 \\
+UE-MSE fine-tune, $\lambda = 50$ & $+5\%$ & 9.3 & 12.0 & $+15$ & 387 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Claims for the paper}
+
+\begin{enumerate}
+\item \textbf{$\lambda$ is part of the bias-correction theory, not a regularization knob.} For the dual-weighted loss, $\lambda$ sets the limiting target: $\lambda = 0$ gives $\E[\bd \mid \bw]$ (under), $\lambda \to \infty$ gives $\E[\bd \mid \bw, \text{shed}]$ (over by $1/p$). A $\lambda$ exists at which the aggregate EUE bias is removed; empirically $\lambda = 50$ lands within $2\%$.
+\item \textbf{Finding that $\lambda$ requires tuning on simulated EUE, and the exact $\lambda$ is day-dependent} \eqref{eq:lamstar}, so the correction is exact only in aggregate. Operationally this needs a labelled validation set with enough shedding days.
+\item \textbf{It is a level correction, not a skill improvement.} Ranking of days by predicted peak is unchanged (AUC 0.997 at every $\lambda$ in cross-validation); per-event UE MAE is unchanged within seed noise; what moves is the bias on shedding days, at the price of roughly two extra flagged days per year.
+\item \textbf{UE-MSE has the right target at every $\lambda$} (Proposition 2), because non-shedding realizations stay in its loss; its $\lambda$ is an accuracy-versus-enforcement trade-off. On the test block a 10-epoch fine-tune lands within $5\%$ at one LP solve per training day per epoch.
+\end{enumerate}
+
+\section{Caveats}
+
+\begin{itemize}
+\item The code's $\bpi$ carries load shares and a floor ($\texttt{PI\_FLOOR} = 0.05$), so the effective scalar is $\lambda\|\bpi_0\|^2$, not $50$; thresholds must be read off the sweep. With the floor applied before the outer product, the rank-one term on a non-shedding day pins only the floor-weighted daily total of the error.
+\item The population argument assumes the model can see $p(\bw)$. With four training years, a day whose $p$ is below about $1/1461$ never shows a shedding realization, its dual-term gradient is exactly zero, and it gets the MSE answer regardless of $\lambda$. The sample truncates the tail before the loss does.
+\item The derivation evaluates $\bpi$ at the truth, as the loss is trained. Evaluating $\bpi$ at the prediction makes $\bW$ depend on $\bx$, the problem is no longer quadratic, and \eqref{eq:gstar} does not hold; empirically that variant collapses the tail.
+\item The one-pattern case is a simplification; with several shedding patterns the constrained subspace has higher rank, but the $p$-cancellation argument is unchanged pattern by pattern.
+\end{itemize}
+\end{document}

@@ -1,0 +1,13 @@
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & MAE & Peak Bias & LOLE & EUE & UE MAE$^\dagger$ \\
+Model & (MW) & (MW) & (days/yr) & (GWh/yr) & (MWh/day) \\
+\midrule
+\textit{Ground Truth} & -- & -- & 18.3 & 14.6 & -- \\
+MSE & 198 & $-45$ & 16.9 & 12.0 & 413 \\
+DW-MSE & 202 & $+4$ & 19.3 & 14.8 & 403 \\
+UE-MSE & 199 & $+16$ & 19.2 & 15.4 & 387 \\
+\bottomrule
+\end{tabular}
+% $^\dagger$ over days on which the ground truth or the forecast sheds load
+% EUE relative to ground truth: MSE -17%, DW-MSE +2%, UE-MSE +5%

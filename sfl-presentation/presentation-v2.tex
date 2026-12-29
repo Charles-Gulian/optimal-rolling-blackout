@@ -1,0 +1,303 @@
+\documentclass[aspectratio=169,11pt,xcolor=dvipsnames]{beamer}
+
+\usetheme{Madrid}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\setbeamertemplate{caption}[numbered]
+
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{booktabs}
+\usepackage{graphicx}
+
+\usepackage{bm}
+
+\setbeamercolor{alerted text}{fg=Bittersweet}
+
+% ---------------------------------------------------------------------------
+% Numeric citations [n], resolved against references.bib; full list on the
+% References slide at the end (bibtex, citation order).
+% ---------------------------------------------------------------------------
+\setbeamertemplate{bibliography item}[text]
+\setbeamerfont{bibliography item}{size=\scriptsize}
+\setbeamerfont{bibliography entry author}{size=\scriptsize}
+\setbeamerfont{bibliography entry title}{size=\scriptsize}
+\setbeamerfont{bibliography entry location}{size=\scriptsize}
+\setbeamerfont{bibliography entry note}{size=\scriptsize}
+
+% Gray annotation for equations
+\newcommand{\ann}[1]{\text{\scriptsize\color{gray}#1}}
+\newcommand{\redbox}[2]{\alt<#1>{\fcolorbox{red}{white}{$#2$}}{\fcolorbox{white}{white}{$#2$}}}
+
+% ---------------------------------------------------------------------------
+% Placeholder box for figures to be added later
+% Usage: \placeholder{width}{height}{description}
+% ---------------------------------------------------------------------------
+\newcommand{\placeholder}[3]{%
+  \begin{center}
+  \fbox{\parbox[c][#2][c]{\dimexpr#1-2\fboxsep-2\fboxrule\relax}{\centering\color{gray}\small [#3]}}%
+  \end{center}}
+
+\title{Electricity Demand Scenario Generation \\ for Power System Reliability Studies}
+\author{Charles Gulian}
+\institute{CS 294 Final Project}
+\date{December 2, 2026}
+
+\begin{document}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{frame}{Background: Power System Reliability Simulation}
+
+\begin{columns}[T]
+\begin{column}{0.45\textwidth}
+\vspace{-1em}
+\begin{block}{Optimal Load Shedding (OLS)}
+\vspace{-2em}
+\begin{subequations}
+\label{prob:opf}
+\begin{align}
+    \text{UE}(\mathcolor{red}{\mathbf{d}}) ~=~
+    \min \quad & \mathbf{1}^T \mathbf{u} \nonumber \\
+    \text{s.t.} \quad & \mathbf{p} + K\mathbf{f} + \mathbf{u} = \mathcolor{red}{\mathbf{d}} \label{constr:power-balance} \\
+    &\mathbf{0} \leq \mathbf{u} \leq \mathcolor{red}{\mathbf{d}} \label{constr:unserved-energy-limit} \\
+    & \mathbf{0} \leq \mathbf{p} \leq \bar{\mathbf{p}} \label{constr:gen-limit}  \\
+    - &\bar{\mathbf{f}} \leq \,\mathbf{f} \leq \bar{\mathbf{f}} \label{constr:flow-limit} \\
+    & \mathbf{f} = \mathbf{b} \odot K^\top \bm{\theta} \label{constr:b-theta}
+\end{align}
+\end{subequations}
+\end{block}
+
+\begin{itemize}
+    \item \textbf{OLS}: minimize total unserved energy, e.g. when demand $\mathbf{d}$ exceeds supply $\bar{\mathbf{p}}$
+    \item \textbf{Application:} simulating expected reliability of power system $\mathbb{E}[\text{UE}(\mathbf{d})]$
+\end{itemize}
+
+\end{column}
+
+\begin{column}{0.48\textwidth}
+
+\textbf{Goal:} estimate $\mathbb{E}[\text{UE}(\mathbf{d})] \approx \frac{1}{N} \sum_{i=1}^{N} \text{UE}(\mathbf{d}_i)$
+\\~\\
+\textbf{Data-Scarce Setting:} 
+\begin{itemize}
+    \item Scarce demand observations $\{\mathbf{d}_i\}_{i=1}^{N}$ \\
+    $\rightarrow$ high variance Monte Carlo estimates
+    \item Correlated weather $\mathbf{w}$ and demand $\mathbf{d}$:\\ $(\mathbf{w}, \mathbf{d}) \sim P$ (unknown joint dist.)
+    \item Weather data $\{\mathbf{w}_i\}_{i=1}^{M}$ are abundant
+\end{itemize}
+\\~\\
+\textbf{Approach:} generate demand from weather
+\[
+{\setlength{\fboxsep}{5pt}
+\boxed{
+\mathcolor{violet}{\hat{\mathbf{d}_i}} = \mathbf{g}_{\bm{\theta}}(\mathbf{w}_i)
+}
+}
+\]
+using trained NN $\mathbf{g}_{\bm{\theta}}(\cdot)$, and simulate $\text{UE}(\mathcolor{violet}{\hat{\mathbf{d}_i}})$.
+\end{column}
+\end{columns}
+\end{frame}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{frame}{Challenge: Under-Estimation of Load Shedding Risk}
+
+\begin{columns}[T]
+\begin{column}{0.47\textwidth}
+\vspace{-1em}
+\begin{block}{Direct Load Regression}
+\vspace{-1em}
+\begin{align*}
+\min_{\bm{\theta}} ~~ &\mathcal{L}_D(\bm{\theta}) := \mathbb{E} \left[\, \|\, \mathbf{d} - \hat{\mathbf{d}} \,\|^2 \,\right] \\
+\text{s.t.}~~& \hat{\mathbf{d}} = \mathbf{g}_{\bm{\theta}}(\mathbf{w})
+\end{align*}
+\end{block}
+\begin{itemize}
+    \item Optimizer is the conditional mean: 
+    \[
+    \mathbf{g}_D^*(\mathbf{w}) = \mathbb{E}[\,\mathbf{d} \,|\, \mathbf{w}\,]
+    \]
+    %\item Under-predicts peak demand days (most important for reliability)
+    \item Biased estimator (Jensen's ineq.):
+    \begin{align*}
+    &\text{UE}(\mathbb{E}[\, \mathbf{d} \,|\, \mathbf{w} ] ) \leq \mathbb{E}[\text{UE}(\mathbf{d}) \,|\, \mathbf{w}] \\[4pt]
+    \implies \mathbb{E}&[\text{UE}(\mathbf{g}^*_D(\mathbf{w}))] \leq \mathbb{E}[\text{UE}(\mathbf{d})]
+    \end{align*}
+\end{itemize}
+\end{column}
+
+\begin{column}{0.47\textwidth}
+\vspace{-1em}
+\begin{block}{Risk-Focused Load Regression}
+\vspace{-1em}
+\begin{align*}
+\min_{\bm{\theta}} ~~& \mathcal{L}_R(\bm{\theta}) := \mathbb{E} \left[\, (\, \text{UE}(\mathbf{d}) - \text{UE}(\hat{\mathbf{d}}) \,)^2 \,\right] \\
+\text{s.t.}~~& \hat{\mathbf{d}} = \mathbf{g}_{\bm{\theta}}(\mathbf{w})
+\end{align*}
+\end{block}
+\begin{itemize}
+    \item Optimizer matches unserved energy:
+    \[
+    \text{UE}(\mathbf{g}_R^*(\mathbf{w})) = \mathbb{E}[\,\text{UE}(\mathbf{d}) \,|\, \mathbf{w}\,]
+    \]
+    \item Unbiased estimator of reliability:
+    \[
+    {\setlength{\fboxsep}{6pt}
+    \boxed{
+    \mathbb{E}[\,\text{UE}(\mathbf{g}^*_R(\mathbf{w}))\,] = \mathbb{E}[\,\text{UE}(\mathbf{d})\,]
+    }}
+    \]
+\end{itemize}
+\textbf{Research Question:} Can this learning objective improve reliability estimates?
+\end{column}
+\end{columns}
+\end{frame}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{frame}{Learning Approach: Differentiable Optimization via Dual Multipliers}
+
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{center}
+    \large \textbf{Approach \#1: Unserved Energy MSE}
+\end{center}
+\begin{itemize}
+    \item \textit{Loss:} $\ell_R(\hat{\mathbf{d}_i}) =  (\text{UE}(\mathbf{d}_i) - \text{UE}(\hat{\mathbf{d}}_i))^2$
+    \item \textit{SGD Update:} $\theta^{(k+1)} = \theta^{(k)} - \eta \cdot \tfrac{\partial \mathcal{L}_R}{\partial \bm{\theta}}$
+\begin{align*}
+    &\tfrac{\partial \mathcal{L}_R}{\partial \bm{\theta}} = 2 (\text{UE}(\mathbf{d}_i) - \text{UE}(\hat{\mathbf{d}}_i)) \cdot \tfrac{\partial \text{UE}}{\partial \mathbf{d}} \cdot \tfrac{\partial \mathbf{g}_\bm{\theta}}{\partial \bm{\theta}}
+\end{align*}
+\item \textit{Optimization theory:} $\frac{\partial \text{UE}}{\partial \mathbf{d}}(\hat{\mathbf{d}}_i) = \pi^*(\hat{\mathbf{d}}_i)$, optimal dual multipliers for \eqref{constr:power-balance} + \eqref{constr:unserved-energy-limit}
+\item \textit{Solver in the loop}: must solve one OLS problem for each SGD update step
+\end{itemize}
+\end{column}
+
+\begin{column}{0.48\textwidth}
+\begin{center}
+    \large \textbf{Approach \#2: Dual-Weighted MSE}
+\end{center}
+\begin{itemize}
+    \item \textit{Taylor Approx.:}
+    \vspace{-0.5em}
+    \[
+    \text{UE}(\hat{\mathbf{d}}_i) \approx \text{UE}(\mathbf{d}_i) + \tfrac{\partial \text{UE}}{\partial \mathbf{d}}(\mathbf{d}_i)^\top (\hat{\mathbf{d}}_i - \mathbf{d}_i)
+    \vspace{-0.5em}
+    \]
+    \item \textit{Approx. Loss:}
+    \vspace{-0.5em}
+    \begin{align*}
+    \hat{\ell}_R(\hat{\mathbf{d}}_i) &= 
+    \left( \tfrac{\partial \text{UE}}{\partial \mathbf{d}}(\mathbf{d}_i)^\top (\hat{\mathbf{d}}_i - \mathbf{d}_i) \right)^2 \\[3pt]
+    &= \| \bm{\pi}^*(\mathbf{d}_i) \odot (\mathbf{d}_i - \hat{\mathbf{d}}_i) \|^2
+    \end{align*}
+    \item \textit{No solver in the loop!}
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{frame}{Experiment: IEEE RTS-GMLC Test Power System}
+
+\begin{columns}[T]
+\begin{column}{0.255\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/rts_layers.png}\\[-2pt]
+{\tiny\color{gray} Figure: NREL RTS-GMLC repository}
+\end{column}
+
+\begin{column}{0.71\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/sfl_load_timeseries_split.pdf}
+\end{column}
+\end{columns}
+
+\vspace{0.3em}
+\small
+\begin{itemize}
+    \item \textbf{System:} 73 buses, native fleet; OLS with B-$\theta$ DC power flow, minimizing unserved energy $\text{UE}(\mathbf{d})$
+    \item \textbf{Data} (7 years): EIA-930 Southwest demand $\mathbf{d}$, detrended; NSRDB weather $\mathbf{w}$ at 5 load centers
+    \item \textbf{Split:} 4 years train (35 load-shedding days) / 3 years test (55 load-shedding days)
+    \item \textbf{Models} (MLP): MSE $|$ Dual-Weighted MSE $|$ UE-MSE (cost fine-tune from MSE weights)
+    \item \textbf{Training:} 60 $|$ 60 $|$ 60+10 epochs; $\lambda = 50$; 3 seeds; CV on train years; test evaluated once
+\end{itemize}
+\end{frame}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{frame}{Results}
+
+\begin{columns}[c]
+\begin{column}{0.63\textwidth}
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & Load MAE & Bias, top-100 & \textbf{EUE (GWh),} \\
+Model & (MW) & hours (MW) & \textbf{2023--2025} \\
+\midrule
+True & -- & -- & \textbf{43.7} \\
+MSE & 198 & $-45$ & \textbf{36.1} ($-17\%$) \\
+Dual-Weighted MSE & 202 & $+4$ & \textbf{44.4} ($+2\%$) \\
+UE-MSE & 199 & $+16$ & \textbf{46.1} ($+5\%$) \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.6em}
+\begin{itemize}
+    \item MSE under-estimates unserved energy by 17\%
+    \item Risk-focused objectives recover it ($+2\%$, $+5\%$)
+\end{itemize}
+
+\vspace{0.4em}
+\raggedright\footnotesize
+\textbf{Right:} 8 August 2025, the test day where UE-MSE most outperforms MSE (ground truth: 2.4 GWh UE)
+\end{column}
+
+\begin{column}{0.35\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figures/sfl_test_peak_dispatch_mse_vs_cost_2025-08-08.pdf}
+\end{column}
+\end{columns}
+
+\end{frame}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{frame}{Conclusions + Next Steps}
+
+\begin{block}{Conclusions}
+\begin{itemize}
+    \item MSE: 17\% too little unserved energy, as predicted; risk-focused objectives correct it
+    \item Level correction on hot days, not better ranking; price: about two extra flagged days/year
+    \item Limits: extrapolation to record years; needs a stationary weather-to-load relation
+\end{itemize}
+\end{block}
+
+\begin{block}{Next Steps}
+\begin{itemize}
+    \item Larger data set (e.g. 10 years train, 8 years test) in a different region (Northeast U.S.)
+    \item Generative / probabilistic approach instead of point regression, to address extrapolation
+\end{itemize}
+\end{block}
+\end{frame}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{frame}{}
+\centering
+\huge Thank you!
+\end{frame}
+
+\end{document}

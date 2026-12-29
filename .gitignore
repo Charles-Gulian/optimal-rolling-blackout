@@ -33,3 +33,4 @@ texput.log
 # SLURM logs and stray clippings
 *.out
 *.textClipping
+/nrel-api-key.txt

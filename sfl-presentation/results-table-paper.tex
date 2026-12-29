@@ -1,0 +1,21 @@
+% Paper version: every arm trained 60 + 10 epochs (MSE and DW-MSE continued with their own loss; UE-MSE = cost fine-tune), lambda = 50, 3 seeds.
+% Layout fixed by the user: columns MAE, UE MAE, Peak bias, EUE, LOLE; ground truth last under its own rule, blank cells (not --) where it has no value.
+\begin{table}[t]
+    \centering
+    \caption{Test-block results (2023--2025). MAE is the hourly demand prediction error; peak bias is the mean error over the 100 highest-demand hours; UE MAE is the daily unserved energy error over days on which the ground truth or the prediction sheds load. LOLE is the number of days per year with load shedding and EUE the annual unserved energy.}
+    \label{tab:results}
+    \begin{tabular}{@{}lccccc@{}}
+    \toprule
+     & MAE & UE MAE & Peak bias & EUE & LOLE \\
+    Model & (MW) & (MWh/day) & (MW) & (GWh/yr) & (days/yr) \\
+    \midrule
+    MSE    & 198 & 413 & $-47$ & 12.0 & 16.9 \\
+    DW-MSE & 202 & 401 & $+4$  & 14.8 & 19.0 \\
+    UE-MSE & 199 & 387 & $+16$ & 15.4 & 19.2 \\
+    \midrule
+    \textit{Ground truth} &  &  &  & 14.6 & 18.3 \\
+    \bottomrule
+    \end{tabular}
+\end{table}
+% EUE relative to ground truth: MSE -18%, DW-MSE +1%, UE-MSE +5%
+% bias on the 55 true shedding days: -183 / -48 / -24 MWh/day
